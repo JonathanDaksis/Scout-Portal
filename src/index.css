@@ -25,7 +25,8 @@
 /* ───────────────────────── Base ───────────────────────── */
 
 @layer base {
-  html { -webkit-tap-highlight-color: transparent; }
+  /* Never let the page pan sideways on phones (clip, unlike hidden, keeps sticky headers working). */
+  html, body { -webkit-tap-highlight-color: transparent; overflow-x: clip; }
   :root {
     --hairline: rgb(0 0 0 / 0.08);        /* 1px rings around surfaces */
     --hairline-strong: rgb(0 0 0 / 0.14); /* controls: inputs, empty tick boxes */

@@ -6,6 +6,8 @@ export const ar: Dict = {
   switchLang: 'English',
 
   navDashboard: 'الرئيسية',
+  menu: 'القائمة',
+  closeMenu: 'إغلاق القائمة',
   navLeaderboard: 'الترتيب',
   navChildren: 'الكشافة',
   navMeetings: 'الاجتماعات',

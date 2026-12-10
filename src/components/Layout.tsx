@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useT } from '../i18n'
 import { useAuth } from '../lib/auth'
@@ -9,7 +9,7 @@ import { useSlidingThumb } from './ui'
 import { useProfiles } from '../lib/queries'
 import { toast } from './toast'
 import {
-  CalendarIcon, ChartIcon, GearIcon, HomeIcon, GlobeIcon, LogoutIcon, MoonIcon, SidebarIcon, SunIcon, TrophyIcon, UserIcon, UsersIcon,
+  CalendarIcon, ChartIcon, GearIcon, HomeIcon, GlobeIcon, LogoutIcon, MenuIcon, MoonIcon, SidebarIcon, SunIcon, TrophyIcon, UserIcon, UsersIcon, XIcon,
 } from './icons'
 
 export function LangToggle({ compact = false, className = '' }: { compact?: boolean; className?: string }) {
@@ -92,20 +92,25 @@ export default function Layout() {
     </span>
   )
   const { containerRef, register, thumbStyle } = useSlidingThumb(current, [t('navLeaderboard'), links.length, collapsed], 'y')
-  // Phone tab bar: a highlight that glides to the active tab.
-  const tabBar = useSlidingThumb(current, [links.length], 'x')
-  /** Tapping the tab you're already on scrolls back to the top (iOS convention). */
-  const onTabClick = (to: string) => (e: React.MouseEvent) => {
-    if (location.pathname !== to) return
-    e.preventDefault()
-    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' })
-  }
   const firstName = profile?.full_name?.split(' ')[0] || t('navAccount')
+
+  // Phone side panel.
+  const [menuOpen, setMenuOpen] = useState(false)
+  const drawerRef = useRef<HTMLElement>(null)
+  const drawerDrag = useDrawerDrag(drawerRef, () => setMenuOpen(false))
+  useEffect(() => { setMenuOpen(false) }, [location.pathname])
+  useEffect(() => {
+    if (!menuOpen) return
+    const prev = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setMenuOpen(false)
+    window.addEventListener('keydown', onKey)
+    return () => { document.body.style.overflow = prev; window.removeEventListener('keydown', onKey) }
+  }, [menuOpen])
   const sidebarLabel = t(collapsed ? 'expandSidebar' : 'collapseSidebar')
 
   return (
-    <div className="min-h-dvh">
+    <div className="min-h-dvh overflow-x-clip">
       {/* Desktop / tablet: side panel (on the right in Arabic). Collapses to an icon rail. */}
       <aside className={`material fixed inset-y-0 start-0 z-30 hidden flex-col overflow-hidden whitespace-nowrap shadow-[0.5px_0_0_var(--hairline-strong)] transition-[width] duration-300 ease-[var(--ease-drawer)] motion-reduce:transition-none md:flex rtl:shadow-[-0.5px_0_0_var(--hairline-strong)] ${
         collapsed ? 'w-[76px]' : 'w-60'}`}>
@@ -165,56 +170,134 @@ export default function Layout() {
         </div>
       </aside>
 
-      {/* Phone: slim top bar for account actions; navigation lives in the bottom tab bar. */}
-      <header className="material sticky top-0 z-30 shadow-[0_0.5px_0_var(--hairline-strong)] md:hidden">
-        <div className="flex items-center gap-2 px-3 py-2">
+      {/* Phone: slim top bar. The menu button slides out the same side panel as on desktop. */}
+      <header className="material sticky top-0 z-30 shadow-[0_0.5px_0_var(--hairline-strong)] md:hidden"
+        style={{ paddingTop: 'env(safe-area-inset-top)' }}>
+        <div className="flex items-center gap-1 px-2 py-2">
+          <button className="btn btn-ghost relative shrink-0 px-2.5" onClick={() => setMenuOpen(true)}
+            aria-label={t('menu')} aria-expanded={menuOpen} aria-controls="phone-menu">
+            <MenuIcon size={22} />{badge('/admin')}
+          </button>
           <NavLink to="/" className="pressable flex min-w-0 items-center gap-2 font-bold tracking-tight text-brand-700">
             <img src="/logo.png" alt="" className="size-8 shrink-0 rounded-full" />
             <span className="truncate">{t('appName')}</span>
           </NavLink>
-          <div className="ms-auto flex shrink-0 items-center">
-            <ThemeSwitch className="me-1" />
-            <NavLink to="/account" aria-label={t('navAccount')}
-              className={({ isActive }) => `btn btn-ghost px-2.5 ${isActive ? 'bg-brand-600/12 text-brand-700' : ''}`}>
-              <UserIcon size={18} />
-            </NavLink>
-            <button className="btn btn-ghost px-2.5" onClick={signOut} aria-label={t('signOut')}>
-              <LogoutIcon size={18} className="rtl:-scale-x-100" />
-            </button>
-          </div>
+          <ThemeSwitch className="ms-auto me-1" />
         </div>
       </header>
 
-      <main className={`px-4 pt-6 pb-[calc(6rem+env(safe-area-inset-bottom))] md:pe-0 md:pt-8 md:pb-16 md:transition-[padding] md:duration-300 md:ease-[var(--ease-drawer)] motion-reduce:transition-none ${
+      <main className={`px-4 pt-6 pb-[calc(2.5rem+env(safe-area-inset-bottom))] md:pe-0 md:pt-8 md:pb-16 md:transition-[padding] md:duration-300 md:ease-[var(--ease-drawer)] motion-reduce:transition-none ${
         collapsed ? 'md:ps-[76px]' : 'md:ps-60'}`}>
         <div key={location.pathname} className="page-enter mx-auto max-w-6xl md:px-8">
           <Outlet />
         </div>
       </main>
 
-      {/* Phone: iOS-style bottom tab bar. */}
-      <nav className="material fixed inset-x-0 bottom-0 z-30 flex shadow-[0_-0.5px_0_var(--hairline-strong)] md:hidden"
-        style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
-        <div ref={tabBar.containerRef} className="relative flex w-full">
-          {tabBar.thumbStyle && (
-            <span aria-hidden style={tabBar.thumbStyle} className="slide-thumb pointer-events-none absolute inset-y-1 left-0 flex px-1">
-              <span className="w-full rounded-2xl bg-brand-600/14" />
-            </span>
-          )}
-          {links.map((l) => {
-            const active = current === l.to
-            const Icon = l.icon
-            return (
-              <NavLink key={l.to} to={l.to} end={l.to === '/'} ref={tabBar.register(l.to)} onClick={onTabClick(l.to)}
-                className={`pressable relative flex min-w-0 flex-1 flex-col items-center gap-0.5 pt-2 pb-2 text-[10.5px] font-medium transition-colors duration-200 ${
-                  active ? 'text-brand-700' : 'text-slate-500'}`}>
-                <span className={`relative ${active ? 'tab-settle' : ''}`}><Icon size={24} strokeWidth={active ? 2.2 : 1.8} />{badge(l.to)}</span>
-                <span className="max-w-full truncate px-1">{t(l.key)}</span>
+      {/* Phone: slide-out side panel. Tap outside, press Esc, or swipe it back to close. */}
+      <div className={`fixed inset-0 z-40 md:hidden ${menuOpen ? '' : 'pointer-events-none'}`}>
+        <div className={`absolute inset-0 bg-[var(--overlay)] transition-opacity duration-300 motion-reduce:transition-none ${menuOpen ? 'opacity-100' : 'opacity-0'}`}
+          onClick={() => setMenuOpen(false)} aria-hidden />
+        <aside id="phone-menu" ref={drawerRef} role="dialog" aria-modal="true" aria-label={t('menu')} inert={!menuOpen}
+          {...drawerDrag}
+          className={`absolute inset-y-0 start-0 flex w-[min(18rem,85vw)] touch-pan-y flex-col overflow-y-auto bg-[var(--color-canvas)] shadow-2xl transition-transform duration-[380ms] ease-[var(--ease-drawer)] motion-reduce:transition-none ${
+            menuOpen ? 'translate-x-0' : '-translate-x-[105%] rtl:translate-x-[105%]'}`}
+          style={{ paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)' }}>
+          <div className="mx-3 mt-3 mb-4 flex items-center gap-2">
+            <NavLink to="/" className="pressable flex min-w-0 flex-1 items-center gap-2.5 px-2 font-bold tracking-tight text-brand-700">
+              <img src="/logo.png" alt="" className="size-9 shrink-0 rounded-full" />
+              <span className="truncate text-[17px]">{t('appName')}</span>
+            </NavLink>
+            <button className="btn btn-ghost shrink-0 px-2.5" onClick={() => setMenuOpen(false)} aria-label={t('closeMenu')}>
+              <XIcon size={18} />
+            </button>
+          </div>
+
+          <nav className="mx-3 flex flex-col gap-0.5">
+            {links.map((l) => {
+              const active = current === l.to
+              const Icon = l.icon
+              return (
+                <NavLink key={l.to} to={l.to} end={l.to === '/'} onClick={() => setMenuOpen(false)}
+                  className={`pressable flex items-center gap-3 rounded-xl px-3 py-3 text-[16px] font-medium transition-colors duration-200 ${
+                    active ? 'bg-brand-600/12 text-brand-700' : 'text-slate-600 active:bg-black/[0.05]'}`}>
+                  <span className="relative shrink-0"><Icon size={21} strokeWidth={active ? 2.2 : 1.8} />{badge(l.to)}</span>
+                  {t(l.key)}
+                </NavLink>
+              )
+            })}
+          </nav>
+
+          <div className="mx-3 mt-auto mb-4 flex flex-col gap-1 border-t border-black/[0.06] pt-3">
+            <label htmlFor="drawer-theme" className="flex cursor-pointer items-center gap-2.5 px-2.5 py-1.5 text-[15px] font-medium text-slate-600">
+              <span key={theme} className="icon-swap shrink-0">{theme === 'dark' ? <MoonIcon size={18} /> : <SunIcon size={18} />}</span>
+              <span className="flex-1 truncate">{t('darkMode')}</span>
+              <ThemeSwitch id="drawer-theme" />
+            </label>
+            <LangToggle className="w-full justify-start py-2.5 text-[15px] font-medium" />
+            <div className="flex items-center gap-1">
+              <NavLink to="/account" onClick={() => setMenuOpen(false)}
+                className={({ isActive }) => `btn btn-ghost min-w-0 flex-1 justify-start gap-2.5 px-2.5 py-2.5 text-[15px] font-medium ${isActive ? 'bg-brand-600/12 text-brand-700' : ''}`}>
+                <UserIcon size={18} className="shrink-0" /><span className="truncate">{firstName}</span>
               </NavLink>
-            )
-          })}
-        </div>
-      </nav>
+              <button className="btn btn-ghost shrink-0 px-2.5 py-2.5" onClick={signOut} aria-label={t('signOut')} title={t('signOut')}>
+                <LogoutIcon size={18} className="rtl:-scale-x-100" />
+              </button>
+            </div>
+          </div>
+        </aside>
+      </div>
     </div>
   )
+}
+
+/**
+ * Swipe the phone side panel back to close it. It follows the finger 1:1 once a horizontal drag is clear
+ * (8px hysteresis, so taps and vertical scrolling still work) and closes past 30% of its width or on a quick flick.
+ */
+function useDrawerDrag(ref: React.RefObject<HTMLElement | null>, close: () => void) {
+  const s = useRef<{ x: number; y: number; t: number; dx: number; dragging: boolean; id: number } | null>(null)
+  const justDragged = useRef(false)
+  const dir = () => (document.documentElement.dir === 'rtl' ? -1 : 1)
+  return {
+    onPointerDown: (e: React.PointerEvent) => {
+      s.current = { x: e.clientX, y: e.clientY, t: performance.now(), dx: 0, dragging: false, id: e.pointerId }
+      justDragged.current = false
+    },
+    onPointerMove: (e: React.PointerEvent) => {
+      const d = s.current
+      const el = ref.current
+      if (!d || !el) return
+      const dx = (e.clientX - d.x) * dir()   // negative = toward closing
+      if (!d.dragging) {
+        if (Math.abs(dx) < 8 || Math.abs(dx) < Math.abs(e.clientY - d.y)) return
+        d.dragging = true
+        el.setPointerCapture(d.id)
+        el.style.transition = 'none'
+      }
+      // 1:1 toward closing; resist the other way (rubber band).
+      d.dx = dx < 0 ? dx : (dx * 0.55 * 60) / (60 + 0.55 * dx)
+      el.style.transform = `translateX(${d.dx * dir()}px)`
+    },
+    onPointerUp: () => {
+      const d = s.current
+      const el = ref.current
+      s.current = null
+      if (!d?.dragging || !el) return
+      justDragged.current = true
+      const velocity = -d.dx / Math.max(1, performance.now() - d.t)
+      // Hand back to the CSS transition from where the finger left it.
+      el.style.transition = ''
+      el.style.transform = ''
+      if (-d.dx > el.offsetWidth * 0.3 || (d.dx < -10 && velocity > 0.11)) close()
+    },
+    onPointerCancel: () => {
+      const el = ref.current
+      s.current = null
+      if (el) { el.style.transition = ''; el.style.transform = '' }
+    },
+    // A drag that ends over a link must not also count as a tap on it.
+    onClickCapture: (e: React.MouseEvent) => {
+      if (justDragged.current) { e.preventDefault(); justDragged.current = false }
+    },
+  }
 }

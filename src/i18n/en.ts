@@ -5,6 +5,8 @@ export const en = {
 
   // nav
   navDashboard: 'Dashboard',
+  menu: 'Menu',
+  closeMenu: 'Close menu',
   navLeaderboard: 'Leaderboard',
   navChildren: 'Scouts',
   navMeetings: 'Meetings',
