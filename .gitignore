@@ -1,0 +1,12 @@
+node_modules
+dist
+.env
+.env.local
+*.log
+.vercel
+supabase/.temp
+
+# Real names: keep private (see scripts/people-import.config.example.json)
+scripts/people-import.config.json
+# Local scratch files
+scratch_*

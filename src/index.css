@@ -1,0 +1,237 @@
+@import "tailwindcss";
+
+/* Dark mode is a class on <html> (set from the saved choice or the system setting). */
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  /* Oxblood (muted brown-burgundy) accent. */
+  --color-brand-50: #f6efef;
+  --color-brand-100: #ecdcdc;
+  --color-brand-200: #d9b9ba;
+  --color-brand-500: #7a2a30;
+  --color-brand-600: #5a1a1f;
+  --color-brand-700: #4e161b;
+  --color-brand-800: #3d1115;
+  --color-canvas: #ffffff;
+  --color-on-accent: #ffffff; /* text on solid colored fills; stays white in dark mode */
+  --font-sans: system-ui, -apple-system, "SF Pro Text", "Segoe UI", Roboto, "Noto Sans Arabic", Tahoma, sans-serif;
+
+  /* Motion tokens (Emil Kowalski / Apple): strong ease-out for UI, iOS drawer curve for sheets. */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+/* ───────────────────────── Base ───────────────────────── */
+
+@layer base {
+  html { -webkit-tap-highlight-color: transparent; }
+  :root {
+    --hairline: rgb(0 0 0 / 0.08);        /* 1px rings around surfaces */
+    --hairline-strong: rgb(0 0 0 / 0.14); /* controls: inputs, empty tick boxes */
+    --hairline-hover: rgb(0 0 0 / 0.25);
+    --shadow-soft: rgb(0 0 0 / 0.05);
+    --skeleton-a: rgb(0 0 0 / 0.04);
+    --skeleton-b: rgb(0 0 0 / 0.08);
+    --overlay: rgb(0 0 0 / 0.3);
+    --material: rgb(255 255 255 / 0.72);
+    --thumb: #ffffff;
+  }
+  body { background: var(--color-canvas); color: var(--color-slate-900); font-feature-settings: "cv11", "ss01"; }
+  h1, h2, h3 { letter-spacing: -0.02em; text-wrap: balance; }
+  :focus-visible { outline: 2px solid var(--color-brand-600); outline-offset: 2px; border-radius: 6px; }
+  ::selection { background: var(--color-brand-100); }
+}
+
+/* ───────────────────────── Components ───────────────────────── */
+
+@layer components {
+  /* Every pressable thing answers the press instantly. */
+  .pressable { transition: transform 160ms var(--ease-out); }
+  .pressable:active:not(:disabled) { transform: scale(0.97); }
+
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold select-none
+      disabled:cursor-not-allowed disabled:opacity-45;
+    transition: transform 160ms var(--ease-out), background-color 150ms ease, color 150ms ease, box-shadow 150ms ease, opacity 150ms ease;
+  }
+  .btn:active:not(:disabled) { transform: scale(0.97); }
+  .btn-primary { @apply bg-brand-600 text-on-accent shadow-sm shadow-brand-600/25 hover:bg-brand-700; }
+  .btn-outline { @apply bg-white text-slate-800 shadow-[0_0_0_1px_var(--hairline-hover),0_1px_3px_var(--shadow-soft)] hover:bg-slate-50; }
+  /* Secondary in-page actions (Edit, Rename…): a visible tinted fill, not bare text. */
+  .btn-soft { @apply bg-slate-100 text-slate-800 shadow-[0_0_0_1px_var(--hairline-strong)] hover:bg-slate-200 hover:text-slate-900; }
+  /* Compact size for actions inside table rows and lists. */
+  .btn-sm { @apply gap-1.5 rounded-lg px-3 py-1.5 text-[13px]; }
+  /* A group of row actions: evenly spaced, never touching. */
+  .row-actions { @apply inline-flex items-center justify-end gap-2; }
+  .btn-ghost { @apply text-slate-600 hover:bg-black/[0.04] hover:text-slate-900; }
+  .btn-danger { @apply bg-red-50 text-red-600 shadow-[0_0_0_1px_rgb(220_38_38/0.3)] hover:bg-red-600 hover:text-white; }
+
+  .input {
+    @apply w-full rounded-xl border-0 bg-white px-3.5 py-2.5 text-[15px] text-slate-900 placeholder:text-slate-400
+      shadow-[0_0_0_1px_var(--hairline-strong)] outline-none;
+    transition: box-shadow 150ms ease;
+  }
+  .input:focus { box-shadow: 0 0 0 1px var(--color-brand-600), 0 0 0 4px rgb(90 26 31 / 0.18); }
+  select.input { @apply cursor-pointer pe-9; }
+
+  .label { @apply mb-1.5 block text-[13px] font-medium text-slate-600; }
+
+  .card {
+    @apply rounded-2xl bg-white;
+    box-shadow: 0 0 0 1px var(--hairline), 0 1px 3px var(--shadow-soft);
+  }
+  a.card, button.card { transition: transform 160ms var(--ease-out), box-shadow 200ms ease; }
+  a.card:active, button.card:active { transform: scale(0.985); }
+  @media (hover: hover) and (pointer: fine) {
+    a.card:hover, button.card:hover { box-shadow: 0 0 0 1px var(--hairline-strong), 0 6px 20px -6px rgb(0 0 0 / 0.18); }
+  }
+
+  .table { @apply w-full text-sm; }
+  .table th { @apply px-4 py-2.5 text-start text-[11px] font-semibold uppercase tracking-wider text-slate-400; }
+  .table td { @apply border-t border-black/[0.05] px-4 py-3; }
+  .table tbody tr { transition: background-color 120ms ease; }
+
+  .chip { @apply inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium; }
+
+  /* Frosted material for floating chrome (header, tab bar). */
+  .material {
+    background: var(--material);
+    backdrop-filter: saturate(180%) blur(20px);
+    -webkit-backdrop-filter: saturate(180%) blur(20px);
+  }
+}
+
+/* ───────────────────────── Motion ───────────────────────── */
+
+/* Page entrance: short, subtle, ease-out. */
+@keyframes page-in {
+  from { opacity: 0; transform: translateY(6px); }
+}
+.page-enter { animation: page-in 260ms var(--ease-out); }
+
+/* Rows/cards cascade in. Capped so long lists never feel slow. */
+@keyframes rise-in {
+  from { opacity: 0; transform: translateY(6px); }
+}
+.stagger > * { animation: rise-in 280ms var(--ease-out) backwards; }
+.stagger > *:nth-child(2) { animation-delay: 25ms; }
+.stagger > *:nth-child(3) { animation-delay: 50ms; }
+.stagger > *:nth-child(4) { animation-delay: 75ms; }
+.stagger > *:nth-child(5) { animation-delay: 100ms; }
+.stagger > *:nth-child(6) { animation-delay: 125ms; }
+.stagger > *:nth-child(7) { animation-delay: 150ms; }
+.stagger > *:nth-child(8) { animation-delay: 175ms; }
+.stagger > *:nth-child(n + 9) { animation-delay: 200ms; }
+
+@keyframes fade-in { from { opacity: 0; } }
+@keyframes fade-out { to { opacity: 0; } }
+
+/* Dialog (desktop): scale from 0.96, never from 0. Exit is faster than entry. */
+@keyframes dialog-in { from { opacity: 0; transform: scale(0.96) translateY(4px); } }
+@keyframes dialog-out { to { opacity: 0; transform: scale(0.97); } }
+
+/* Sheet (phone): slides up from the bottom with the iOS drawer curve, leaves the same way. */
+@keyframes sheet-in { from { transform: translateY(100%); } }
+@keyframes sheet-out { to { transform: translateY(100%); } }
+
+.overlay-enter { animation: fade-in 240ms ease-out; }
+.overlay-exit { animation: fade-out 200ms ease-in forwards; }
+.panel-enter { animation: sheet-in 420ms var(--ease-drawer); }
+.panel-exit { animation: sheet-out 240ms var(--ease-drawer) forwards; }
+@media (min-width: 640px) {
+  .panel-enter { animation: dialog-in 220ms var(--ease-out); }
+  .panel-exit { animation: dialog-out 150ms ease-in forwards; }
+}
+
+/* Tick pops in: from 0.6 + transparent, so it never appears from nothing. */
+@keyframes check-pop {
+  from { opacity: 0; transform: scale(0.6); }
+}
+.check-pop { animation: check-pop 180ms var(--ease-out); }
+
+/* Fast spinner reads as a fast app. */
+@keyframes spin { to { transform: rotate(360deg); } }
+.spinner { animation: spin 600ms linear infinite; }
+
+/* Skeleton shimmer for loading lists. */
+@keyframes shimmer { to { background-position: -200% 0; } }
+.skeleton {
+  background: linear-gradient(90deg, var(--skeleton-a) 25%, var(--skeleton-b) 37%, var(--skeleton-a) 63%);
+  background-size: 200% 100%;
+  animation: shimmer 1.2s linear infinite;
+}
+
+/* Reduced motion: keep fades that aid understanding, drop movement. */
+@media (prefers-reduced-motion: reduce) {
+  .page-enter, .stagger > * { animation: fade-in 150ms ease-out backwards; }
+  .panel-enter { animation: fade-in 150ms ease-out; }
+  .panel-exit { animation: fade-out 120ms ease-out forwards; }
+  .check-pop { animation: fade-in 120ms ease-out; }
+  .pressable:active:not(:disabled), .btn:active:not(:disabled) { transform: none; }
+  .slide-thumb { transition: none !important; }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .material { background: var(--color-white); backdrop-filter: none; -webkit-backdrop-filter: none; }
+}
+
+/* Wrong password: a short horizontal shake (rare, so it may be expressive). */
+@keyframes shake {
+  20%, 60% { transform: translateX(-6px); }
+  40%, 80% { transform: translateX(6px); }
+}
+.shake { animation: shake 320ms var(--ease-out); }
+@media (prefers-reduced-motion: reduce) { .shake { animation: none; } }
+
+/* ───────────────────────── Dark mode ─────────────────────────
+   Tailwind utilities read colors from CSS variables, so redefining the palette here makes every
+   existing class (bg-white, text-slate-500, bg-red-50 …) adapt without touching the components.
+   Dark navy surfaces (base #0b1220, elevated #121b2e) with oxblood accents. */
+.dark {
+  --color-canvas: #0b1220;
+  --color-white: #121b2e;   /* "white" = elevated surface */
+  --color-black: #ffffff;   /* black/[x] tints become light tints */
+
+  --color-slate-50: #18233a;  --color-slate-100: #1e2a44; --color-slate-200: #2a3753;
+  --color-slate-300: #3a4866; --color-slate-400: #6b7a99; --color-slate-500: #8b98b3;
+  --color-slate-600: #aab5cb; --color-slate-700: #cbd3e1; --color-slate-800: #e1e6ef;
+  --color-slate-900: #f1f4f9;
+
+  --color-brand-50: #251719;  --color-brand-100: #331c1f; --color-brand-200: #4a2428;
+  --color-brand-500: #a34148; --color-brand-600: #8a3138; --color-brand-700: #e2a7a8; --color-brand-800: #efc8c8;
+
+  --color-emerald-50: #0f2a1f; --color-emerald-700: #6ee7b7;
+  --color-red-50: #3a1618;     --color-red-600: #f05252;  --color-red-700: #fca5a5;
+  --color-amber-50: #33260b;   --color-amber-700: #fcd34d; --color-amber-800: #fde68a;
+  --color-sky-50: #0c2533;     --color-sky-100: #103041;   --color-sky-700: #7dd3fc;
+  --color-violet-50: #241a3d;  --color-violet-700: #c4b5fd;
+  --color-rose-100: #3a1a24;   --color-rose-700: #fda4af;
+
+  --hairline: rgb(255 255 255 / 0.08);
+  --hairline-strong: rgb(255 255 255 / 0.14);
+  --hairline-hover: rgb(255 255 255 / 0.3);
+  --shadow-soft: rgb(0 0 0 / 0.3);
+  --skeleton-a: rgb(255 255 255 / 0.05);
+  --skeleton-b: rgb(255 255 255 / 0.1);
+  --overlay: rgb(0 0 0 / 0.55);
+  --material: rgb(18 27 46 / 0.72);
+  --thumb: #34425f;
+}
+.dark .btn-primary:hover:not(:disabled) { background-color: #9a3a41; }
+.dark .input { background-color: #18233a; }
+.dark .btn-outline { background-color: var(--color-slate-100); }
+.dark .btn-soft { background-color: var(--color-slate-200); color: var(--color-slate-900); box-shadow: 0 0 0 1px var(--hairline-strong); }
+.dark .btn-soft:hover:not(:disabled) { background-color: var(--color-slate-300); }
+.dark .btn-outline:hover:not(:disabled) { background-color: var(--color-slate-200); }
+.dark .btn-danger:hover:not(:disabled) { background-color: #dc2626; color: #fff; }
+.dark .input:focus { box-shadow: 0 0 0 1px var(--color-brand-500), 0 0 0 4px rgb(163 65 72 / 0.28); }
+.dark ::selection { background: #4a2428; }
+
+/* Theme switch: a quick cross-fade (View Transitions) instead of a hard brightness jump. */
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 220ms; animation-timing-function: ease; }
+
+/* Sun ↔ moon swap: the new icon turns in from a slight rotation, never from scale(0). */
+@keyframes icon-swap { from { opacity: 0; transform: rotate(-45deg) scale(0.7); } }
+.icon-swap { display: inline-flex; animation: icon-swap 260ms var(--ease-out); }
+@media (prefers-reduced-motion: reduce) { .icon-swap { animation: fade-in 150ms ease-out; } }

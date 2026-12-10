@@ -1,0 +1,73 @@
+import bcrypt from 'bcryptjs'
+import { SignJWT, jwtVerify } from 'jose'
+import type { Context } from 'hono'
+import { deleteCookie, getCookie, setCookie } from 'hono/cookie'
+import { createMiddleware } from 'hono/factory'
+import { collections, type UserDoc } from './db.js'
+import { HttpError, forbidden } from './errors.js'
+
+const COOKIE = 'scout_session'
+const MAX_AGE_SECONDS = 60 * 60 * 24 * 30
+
+export type Env = { Variables: { user: UserDoc } }
+
+function secret() {
+  const s = process.env.SESSION_SECRET
+  if (!s || s.length < 32) throw new Error('SESSION_SECRET is not set (needs 32+ random characters). See README.')
+  return new TextEncoder().encode(s)
+}
+
+export const hashPassword = (password: string) => bcrypt.hash(password, 10)
+export const checkPassword = (password: string, hash: string) => bcrypt.compare(password, hash)
+
+export function validPassword(v: unknown): string {
+  const p = typeof v === 'string' ? v : ''
+  if (p.length < 8) throw new HttpError(400, 'Password must be at least 8 characters')
+  if (p.length > 200) throw new HttpError(400, 'Password is too long')
+  return p
+}
+
+export async function startSession(c: Context, userId: string) {
+  const token = await new SignJWT({})
+    .setProtectedHeader({ alg: 'HS256' })
+    .setSubject(userId)
+    .setIssuedAt()
+    .setExpirationTime(`${MAX_AGE_SECONDS}s`)
+    .sign(secret())
+  setCookie(c, COOKIE, token, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: 'Lax',
+    path: '/',
+    maxAge: MAX_AGE_SECONDS,
+  })
+}
+
+export const endSession = (c: Context) => deleteCookie(c, COOKIE, { path: '/' })
+
+/** Loads the signed-in user on every request so deactivation takes effect immediately. */
+export const requireUser = createMiddleware<Env>(async (c, next) => {
+  const token = getCookie(c, COOKIE)
+  if (!token) throw new HttpError(401, 'Not signed in')
+  let userId: string | undefined
+  try {
+    userId = (await jwtVerify(token, secret())).payload.sub
+  } catch {
+    throw new HttpError(401, 'Not signed in')
+  }
+  const { users } = await collections()
+  const user = userId ? await users.findOne({ _id: userId }) : null
+  if (!user || !user.active) throw new HttpError(401, 'Not signed in')
+  c.set('user', user)
+  await next()
+})
+
+export const requireAdmin = createMiddleware<Env>(async (c, next) => {
+  if (!c.get('user').is_admin) throw forbidden()
+  await next()
+})
+
+/** The user as the API returns it (never includes the password hash). */
+export function publicUser(u: UserDoc) {
+  return { id: u._id, email: u.email, full_name: u.full_name, is_admin: u.is_admin, active: u.active, language: u.language, pending: Boolean(u.pending) }
+}

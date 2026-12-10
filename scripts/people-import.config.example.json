@@ -1,0 +1,16 @@
+{
+  "_comment": "Copy this file to people-import.config.json (git-ignored: it holds real names) and fill it in. Used by `npm run import-people`. Names are matched on the Arabic full name (4 parts).",
+
+  "exclude": [
+    "full Arabic name of anyone to skip"
+  ],
+
+  "phrases": {
+    "عبد الشهيد": "Abdel Shahid"
+  },
+
+  "words": {
+    "ابونا": "Fr.", "القس": "Fr.", "القمص": "Fr.",
+    "جورج": "George", "مارك": "Mark", "يوحنا": "Youhanna", "مينا": "Mina", "مريم": "Mariam"
+  }
+}
