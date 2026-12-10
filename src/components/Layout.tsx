@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
-import { NavLink, Outlet, useLocation } from 'react-router-dom'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { NavLink, Outlet, useLocation, useNavigationType } from 'react-router-dom'
 import { useT } from '../i18n'
 import { useAuth } from '../lib/auth'
 import { api } from '../lib/api'
@@ -99,6 +99,12 @@ export default function Layout() {
   const drawerRef = useRef<HTMLElement>(null)
   const drawerDrag = useDrawerDrag(drawerRef, () => setMenuOpen(false))
   useEffect(() => { setMenuOpen(false) }, [location.pathname])
+
+  // Opening a page starts at its top. Back/forward (POP) is left alone so the browser returns you where you were.
+  const navType = useNavigationType()
+  useLayoutEffect(() => {
+    if (navType !== 'POP') window.scrollTo({ top: 0, left: 0, behavior: 'instant' })
+  }, [location.pathname, navType])
   useEffect(() => {
     if (!menuOpen) return
     const prev = document.body.style.overflow
