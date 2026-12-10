@@ -252,3 +252,15 @@
 @keyframes icon-swap { from { opacity: 0; transform: rotate(-45deg) scale(0.7); } }
 .icon-swap { display: inline-flex; animation: icon-swap 260ms var(--ease-out); }
 @media (prefers-reduced-motion: reduce) { .icon-swap { animation: fade-in 150ms ease-out; } }
+
+/* Phone pop-ups: Sonner stretches them edge to edge on small screens. Keep them a compact, centred pill. */
+@media (max-width: 600px) {
+  html [data-sonner-toaster][data-x-position='center'],
+  html [data-sonner-toaster][data-x-position='center'][dir='rtl'] {
+    left: 50%;
+    right: auto;
+    width: min(340px, calc(100vw - 48px));
+    transform: translateX(-50%);
+  }
+  html [data-sonner-toaster] [data-sonner-toast] { width: 100%; }
+}

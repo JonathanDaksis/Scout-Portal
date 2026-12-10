@@ -31,7 +31,8 @@ export function Toaster() {
       visibleToasts={3}
       gap={8}
       offset={16}
-      mobileOffset={{ top: 12, left: 12, right: 12 }}
+      // Phones: sit just below the top bar (not over it).
+      mobileOffset={{ top: 'calc(env(safe-area-inset-top) + 64px)', left: 0, right: 0 }}
       toastOptions={{
         style: {
           borderRadius: 14,
