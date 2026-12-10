@@ -262,5 +262,13 @@
     width: min(340px, calc(100vw - 48px));
     transform: translateX(-50%);
   }
-  html [data-sonner-toaster] [data-sonner-toast] { width: 100%; }
+}
+
+/* Every pop-up hugs its text (centred in the toaster), so short messages don't leave a wide empty box. */
+html [data-sonner-toaster] [data-sonner-toast] {
+  width: fit-content;
+  max-width: 100%;
+  left: 0;
+  right: 0;
+  margin-inline: auto;
 }
