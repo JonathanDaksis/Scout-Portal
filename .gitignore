@@ -10,3 +10,6 @@ supabase/.temp
 scripts/people-import.config.json
 # Local scratch files
 scratch_*
+.vercel
+.env*
+!.env.example

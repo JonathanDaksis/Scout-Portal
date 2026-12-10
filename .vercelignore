@@ -1,0 +1,9 @@
+# Never upload secrets or private data (Vercel gets settings from its own Environment Variables)
+.env
+.env.*
+!.env.example
+scripts/people-import.config.json
+scratch_*
+node_modules
+dist
+.git
