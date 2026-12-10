@@ -28,7 +28,7 @@ function nextBirthday(birthdate: string, from: Date) {
 }
 
 export default function Dashboard() {
-  const { t, pick, fmtDate, lang } = useT()
+  const { t, pick, lang } = useT()
   const { profile } = useAuth()
   const [creating, setCreating] = useState(false)
 
@@ -55,7 +55,6 @@ export default function Dashboard() {
   const patrolName = new Map((patrols ?? []).map((p) => [p.id, p.name]))
 
   const todays = (meetings ?? []).filter((m) => m.date === todayIso)
-  const recent = [...(meetings ?? [])].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5)
 
   // Average of each active scout's attendance %, for scouts who had at least one meeting.
   const avgAttendance = useMemo(() => {
@@ -136,10 +135,32 @@ export default function Dashboard() {
         <Stat icon={<TrophyIcon size={20} />} label={t('statPoints')} value={pointsGiven.toLocaleString(locale)} />
       </div>
 
-      <div className="mb-5 grid gap-5 lg:grid-cols-2">
+      <div className="mb-5 grid grid-cols-1 gap-5 lg:grid-cols-2">
+        {/* Birthdays */}
+        <Panel title={t('birthdays')} icon={<CakeIcon size={18} />}>
+          {birthdays.length === 0 ? <p className="text-sm text-slate-500">{t('noBirthdays')}</p> : (
+            <ul className="stagger -mx-2 space-y-0.5">
+              {birthdays.map(({ child, next }) => (
+                <li key={child.id}>
+                  <Link to={`/children/${child.id}`} className="pressable flex items-center gap-3 rounded-xl px-2 py-1.5 hover:bg-black/[0.03]">
+                    <Avatar child={child} />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-medium">{child.full_name}</p>
+                      <p className="truncate text-xs text-slate-500">{sectionName(child.section_id)} · {t('turnsAge', { n: next.age })}</p>
+                    </div>
+                    <span className={`chip ${next.days === 0 ? 'bg-brand-600 text-on-accent' : 'bg-slate-100 text-slate-600'}`}>
+                      {next.days === 0 && '🎉 '}{dayLabel(next.days, next.date)}
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Panel>
+
         {/* Top scouts per section */}
         <Panel title={t('topScouts')} icon={<TrophyIcon size={18} />} action={<Link to="/leaderboard" className="text-sm font-medium text-brand-700">{t('fullLeaderboard')}</Link>}>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             {(sections ?? []).map((s) => {
               const top = rankRows((board ?? []).filter((r) => r.active && r.section_id === s.id)).slice(0, 3)
               return (
@@ -164,32 +185,9 @@ export default function Dashboard() {
             })}
           </div>
         </Panel>
-
-        {/* Recent meetings */}
-        <Panel title={t('recentMeetings')} icon={<CalendarIcon size={18} />} action={<Link to="/meetings" className="text-sm font-medium text-brand-700">{t('seeAll')}</Link>}>
-          {recent.length === 0 ? <p className="text-sm text-slate-400">{t('noResults')}</p> : (
-            <ul className="stagger -mx-2 space-y-0.5">
-              {recent.map((m) => (
-                <li key={m.id}>
-                  <Link to={`/meetings/${m.id}`} className="pressable flex items-center gap-3 rounded-xl px-2 py-2 hover:bg-black/[0.03]">
-                    <span className="flex size-9 shrink-0 flex-col items-center justify-center rounded-lg bg-brand-50 text-brand-700 leading-none">
-                      <span className="text-[13px] font-bold">{new Date(m.date + 'T12:00').getDate()}</span>
-                      <span className="text-[9px] font-semibold uppercase">{new Date(m.date + 'T12:00').toLocaleDateString(locale, { month: 'short' })}</span>
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-medium">{sectionName(m.section_id)}{m.title && <span className="font-normal text-slate-500"> · {m.title}</span>}</p>
-                      <p className="truncate text-xs text-slate-500">{fmtDate(m.date)} · {names.get(m.created_by)}</p>
-                    </div>
-                    <ChevronIcon size={16} className="text-slate-300 rtl:-scale-x-100" />
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Panel>
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-5">
         {/* Low attendance */}
         <Panel title={t('lowAttendance')} icon={<AlertIcon size={18} />} subtitle={t('lowAttendanceHint')}>
           {lowAttendance.length === 0 ? <p className="text-sm text-slate-500">{t('allAttending')}</p> : (
@@ -208,28 +206,6 @@ export default function Dashboard() {
                       <p className="text-sm font-bold tabular-nums text-red-600">{r.pct}%</p>
                       <p className="text-[11px] text-slate-400" dir="ltr">{r.attended} / {r.held}</p>
                     </div>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Panel>
-
-        {/* Birthdays */}
-        <Panel title={t('birthdays')} icon={<CakeIcon size={18} />}>
-          {birthdays.length === 0 ? <p className="text-sm text-slate-500">{t('noBirthdays')}</p> : (
-            <ul className="stagger -mx-2 space-y-0.5">
-              {birthdays.map(({ child, next }) => (
-                <li key={child.id}>
-                  <Link to={`/children/${child.id}`} className="pressable flex items-center gap-3 rounded-xl px-2 py-1.5 hover:bg-black/[0.03]">
-                    <Avatar child={child} />
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-medium">{child.full_name}</p>
-                      <p className="truncate text-xs text-slate-500">{sectionName(child.section_id)} · {t('turnsAge', { n: next.age })}</p>
-                    </div>
-                    <span className={`chip ${next.days === 0 ? 'bg-brand-600 text-on-accent' : 'bg-slate-100 text-slate-600'}`}>
-                      {next.days === 0 && '🎉 '}{dayLabel(next.days, next.date)}
-                    </span>
                   </Link>
                 </li>
               ))}
@@ -258,7 +234,7 @@ function Panel({ title, subtitle, icon, action, children }: {
   title: string; subtitle?: string; icon: ReactNode; action?: ReactNode; children: ReactNode
 }) {
   return (
-    <section className="card p-5">
+    <section className="card min-w-0 p-5">
       <div className="mb-3 flex items-start justify-between gap-3">
         <div>
           <h2 className="flex items-center gap-2 font-semibold"><span className="text-brand-700">{icon}</span>{title}</h2>

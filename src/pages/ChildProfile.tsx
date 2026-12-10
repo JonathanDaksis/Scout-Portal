@@ -42,7 +42,7 @@ function ScoutInfo({ child }: { child: Child }) {
   return (
     <section className="card mb-5 p-4">
       <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-slate-500">{t('scoutInfo')}</h2>
-      <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">
+      <dl className="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">
         {filled.map(([label, value]) => (
           <div key={label} className="min-w-0">
             <dt className="text-xs text-slate-500">{t(label)}</dt>
@@ -153,7 +153,7 @@ export default function ChildProfile() {
 
       <ScoutInfo child={child} />
 
-      <div className="stagger mb-5 grid gap-3 sm:grid-cols-3">
+      <div className="stagger mb-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
         <div className="card p-4">
           <p className="text-sm text-slate-500">{t('total')}</p>
           <p className="text-3xl font-bold tabular-nums text-brand-700" dir="ltr">{sumPoints(entries ?? [])}</p>

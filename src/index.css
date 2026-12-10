@@ -150,6 +150,20 @@
 }
 .check-pop { animation: check-pop 180ms var(--ease-out); }
 
+/* Phone tab bar: the newly active icon dips and settles (feedback that the tap landed). */
+@keyframes tab-settle {
+  0% { transform: scale(0.88); }
+  60% { transform: scale(1.05); }
+}
+.tab-settle { display: inline-flex; animation: tab-settle 220ms var(--ease-out); }
+
+/* Count badge pops when a new request arrives or the count changes. */
+@keyframes badge-pop {
+  0% { opacity: 0; transform: scale(0.6); }
+  70% { opacity: 1; transform: scale(1.15); }
+}
+.badge-pop { animation: badge-pop 260ms var(--ease-out); }
+
 /* Fast spinner reads as a fast app. */
 @keyframes spin { to { transform: rotate(360deg); } }
 .spinner { animation: spin 600ms linear infinite; }
@@ -168,6 +182,8 @@
   .panel-enter { animation: fade-in 150ms ease-out; }
   .panel-exit { animation: fade-out 120ms ease-out forwards; }
   .check-pop { animation: fade-in 120ms ease-out; }
+  .tab-settle { animation: none; }
+  .badge-pop { animation: fade-in 150ms ease-out; }
   .pressable:active:not(:disabled), .btn:active:not(:disabled) { transform: none; }
   .slide-thumb { transition: none !important; }
 }

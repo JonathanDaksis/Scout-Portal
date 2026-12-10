@@ -86,12 +86,21 @@ export default function Layout() {
   const pendingCount = isAdmin ? (profiles ?? []).filter((p) => p.pending).length : 0
   /** Red count on the Admin icon while sign-ups wait for approval. */
   const badge = (to: string) => to === '/admin' && pendingCount > 0 && (
-    <span aria-label={`${pendingCount} ${t('pendingRequests')}`}
-      className="absolute -end-1.5 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-bold text-[#fff] ring-2 ring-[var(--color-canvas)]">
+    <span key={pendingCount} aria-label={`${pendingCount} ${t('pendingRequests')}`}
+      className="badge-pop absolute -end-1.5 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-bold text-[#fff] ring-2 ring-[var(--color-canvas)]">
       {pendingCount}
     </span>
   )
   const { containerRef, register, thumbStyle } = useSlidingThumb(current, [t('navLeaderboard'), links.length, collapsed], 'y')
+  // Phone tab bar: a highlight that glides to the active tab.
+  const tabBar = useSlidingThumb(current, [links.length], 'x')
+  /** Tapping the tab you're already on scrolls back to the top (iOS convention). */
+  const onTabClick = (to: string) => (e: React.MouseEvent) => {
+    if (location.pathname !== to) return
+    e.preventDefault()
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' })
+  }
   const firstName = profile?.full_name?.split(' ')[0] || t('navAccount')
   const sidebarLabel = t(collapsed ? 'expandSidebar' : 'collapseSidebar')
 
@@ -186,18 +195,25 @@ export default function Layout() {
       {/* Phone: iOS-style bottom tab bar. */}
       <nav className="material fixed inset-x-0 bottom-0 z-30 flex shadow-[0_-0.5px_0_var(--hairline-strong)] md:hidden"
         style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
-        {links.map((l) => {
-          const active = current === l.to
-          const Icon = l.icon
-          return (
-            <NavLink key={l.to} to={l.to} end={l.to === '/'}
-              className={`pressable flex flex-1 flex-col items-center gap-0.5 pt-2 pb-1.5 text-[10.5px] font-medium transition-colors duration-200 ${
-                active ? 'text-brand-700' : 'text-slate-500'}`}>
-              <span className="relative"><Icon size={24} strokeWidth={active ? 2.2 : 1.8} />{badge(l.to)}</span>
-              <span className="max-w-full truncate px-1">{t(l.key)}</span>
-            </NavLink>
-          )
-        })}
+        <div ref={tabBar.containerRef} className="relative flex w-full">
+          {tabBar.thumbStyle && (
+            <span aria-hidden style={tabBar.thumbStyle} className="slide-thumb pointer-events-none absolute inset-y-1 left-0 flex px-1">
+              <span className="w-full rounded-2xl bg-brand-600/14" />
+            </span>
+          )}
+          {links.map((l) => {
+            const active = current === l.to
+            const Icon = l.icon
+            return (
+              <NavLink key={l.to} to={l.to} end={l.to === '/'} ref={tabBar.register(l.to)} onClick={onTabClick(l.to)}
+                className={`pressable relative flex min-w-0 flex-1 flex-col items-center gap-0.5 pt-2 pb-2 text-[10.5px] font-medium transition-colors duration-200 ${
+                  active ? 'text-brand-700' : 'text-slate-500'}`}>
+                <span className={`relative ${active ? 'tab-settle' : ''}`}><Icon size={24} strokeWidth={active ? 2.2 : 1.8} />{badge(l.to)}</span>
+                <span className="max-w-full truncate px-1">{t(l.key)}</span>
+              </NavLink>
+            )
+          })}
+        </div>
       </nav>
     </div>
   )

@@ -38,7 +38,7 @@ export default function SeasonsAdmin() {
 
   if (isLoading) return <Loading />
   return (
-    <div className="grid gap-6 lg:grid-cols-2">
+    <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
       <div className="card overflow-x-auto">
         <table className="table">
           <thead><tr><th>{t('season')}</th><th>{t('started')}</th><th>{t('ended')}</th><th /></tr></thead>

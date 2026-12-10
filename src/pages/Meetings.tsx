@@ -37,7 +37,7 @@ export default function Meetings() {
       {sections && <div className="mb-4"><SectionTabs sections={sections} value={sectionId} onChange={setSectionId} allowAll /></div>}
 
       {isLoading || !seasonId ? <Loading /> : list.length === 0 ? <Empty /> : (
-        <ul key={sectionId ?? 'all'} className="stagger grid gap-2 sm:grid-cols-2">
+        <ul key={sectionId ?? 'all'} className="stagger grid grid-cols-1 gap-2 sm:grid-cols-2">
           {list.map((m) => (
             <li key={m.id}>
               <Link to={`/meetings/${m.id}`} className="card flex items-center gap-3 p-4">

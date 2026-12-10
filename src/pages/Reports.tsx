@@ -20,11 +20,9 @@ const kindLabel: Record<EntryKind, DictKey> = {
 }
 
 export default function Reports() {
-  const { t, pick, fmtDate } = useT()
+  const { t, pick } = useT()
   const [seasonId, setSeasonId] = useState<string>()
   const [sectionId, setSectionId] = useState<string | null>(null)
-  const [from, setFrom] = useState('')
-  const [to, setTo] = useState('')
   const [exporting, setExporting] = useState(false)
 
   const { data: sections } = useSections()
@@ -34,7 +32,7 @@ export default function Reports() {
   const { data: categories } = useCategories()
   const { data: board } = useLeaderboard(seasonId)
   const { data: avgs } = useRatingAvgs(seasonId)
-  const { data: attendance, isLoading } = useAttendance(seasonId, sectionId, from || null, to || null)
+  const { data: attendance, isLoading } = useAttendance(seasonId, sectionId, null, null)
   const names = useProfileNames()
 
   const childMap = new Map((children ?? []).map((c) => [c.id, c]))
@@ -69,10 +67,6 @@ export default function Reports() {
 
       const entryRows = entries
         .filter((e) => { const c = childMap.get(e.child_id); return c && inSection(c.section_id) })
-        .filter((e) => {
-          const d = (e.meeting?.date ?? e.created_at).slice(0, 10)
-          return (!from || d >= from) && (!to || d <= to)
-        })
         .map((e) => {
           const c = childMap.get(e.child_id)!
           const item = e.kind === 'parameter' ? pick(e.parameter)
@@ -135,25 +129,14 @@ export default function Reports() {
         <SeasonSelect value={seasonId} onChange={setSeasonId} />
       </PageHeader>
 
-      <div className="card mb-5 flex flex-wrap items-end gap-3 p-4">
-        {sections && <SectionTabs sections={sections} value={sectionId} onChange={setSectionId} allowAll />}
-        <label className="block">
-          <span className="label">{t('from')}</span>
-          <input className="input" type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
-        </label>
-        <label className="block">
-          <span className="label">{t('to')}</span>
-          <input className="input" type="date" value={to} onChange={(e) => setTo(e.target.value)} />
-        </label>
-        <div className="ms-auto text-end">
-          <button className="btn btn-primary" onClick={exportExcel} disabled={exporting || !seasonId}>
-            {exporting ? <Spinner size={16} /> : <DownloadIcon size={16} />}{exporting ? t('exporting') : t('downloadExcel')}
-          </button>
-          <p className="mt-1 max-w-xs text-xs text-slate-500">{t('exportHint')}</p>
-        </div>
-      </div>
+      {sections && <div className="mb-5"><SectionTabs sections={sections} value={sectionId} onChange={setSectionId} allowAll /></div>}
 
-      <h2 className="mb-3 text-lg font-semibold">{t('attendance')}</h2>
+      <div className="mb-3 flex items-center justify-between gap-3">
+        <h2 className="text-lg font-semibold">{t('attendance')}</h2>
+        <button className="btn btn-primary" onClick={exportExcel} disabled={exporting || !seasonId}>
+          {exporting ? <Spinner size={16} /> : <DownloadIcon size={16} />}{exporting ? t('exporting') : t('downloadExcel')}
+        </button>
+      </div>
       {isLoading || !seasonId ? <Loading /> : attRows.length === 0 ? <Empty /> : (
         <div className="card overflow-x-auto">
           <table className="table">
@@ -188,7 +171,6 @@ export default function Reports() {
           </table>
         </div>
       )}
-      <p className="mt-3 text-xs text-slate-400">{from || to ? `${from ? fmtDate(from) : '…'} → ${to ? fmtDate(to) : '…'}` : ''}</p>
     </>
   )
 }

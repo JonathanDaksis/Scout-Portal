@@ -9,7 +9,7 @@ import { toast, toastError } from '../../components/toast'
 export default function PatrolsAdmin() {
   const { data: sections } = useSections()
   return (
-    <div className="grid gap-4 md:grid-cols-2">
+    <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
       {(sections ?? []).map((s) => <SectionPatrols key={s.id} section={s} />)}
     </div>
   )
