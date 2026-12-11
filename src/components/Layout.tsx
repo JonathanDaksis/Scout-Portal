@@ -188,7 +188,6 @@ export default function Layout() {
             <img src="/logo.png" alt="" className="size-8 shrink-0 rounded-full" />
             <span className="truncate">{t('appName')}</span>
           </NavLink>
-          <ThemeSwitch className="ms-auto me-1" />
         </div>
       </header>
 
