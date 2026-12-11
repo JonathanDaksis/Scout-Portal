@@ -2,9 +2,10 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { MongoMemoryServer } from 'mongodb-memory-server'
 import app from './app'
-import { closeDb } from './db'
+import { closeDb, collections } from './db'
 import { seedIfEmpty, upsertAdmin } from './seed'
 import { outbox } from './mail'
+import { SignJWT } from 'jose'
 
 let mongod: MongoMemoryServer
 
@@ -285,5 +286,29 @@ describe('forgot password (emailed code)', () => {
     const r = await client().post('/auth/reset', { email: 'new@example.com', code, password: 'x-password-1' })
     expect(r.status).toBe(400)
     expect(r.data.error).toBe('too_many_attempts')
+  })
+})
+
+describe('staying signed in', () => {
+  const tokenFor = (userId: string, issuedSecondsAgo: number) => {
+    const iat = Math.floor(Date.now() / 1000) - issuedSecondsAgo
+    return new SignJWT({}).setProtectedHeader({ alg: 'HS256' }).setSubject(userId).setIssuedAt(iat)
+      .setExpirationTime(iat + 180 * 86400).sign(new TextEncoder().encode(process.env.SESSION_SECRET!))
+  }
+  const me = (token: string) => app.request('/api/me', { headers: { Cookie: `scout_session=${token}` } })
+
+  it('renews a session that is more than a day old, for 180 days', async () => {
+    const id = (await (await collections()).users.findOne({ email: 'admin@example.com' }))!._id
+    const res = await me(await tokenFor(id, 3 * 86400))
+    expect(res.status).toBe(200)
+    const cookie = res.headers.get('set-cookie') ?? ''
+    expect(cookie).toContain('scout_session=')
+    expect(cookie).toMatch(/Max-Age=15552000/)
+  })
+  it('does not reissue a fresh session on every request', async () => {
+    const id = (await (await collections()).users.findOne({ email: 'admin@example.com' }))!._id
+    const res = await me(await tokenFor(id, 60))
+    expect(res.status).toBe(200)
+    expect(res.headers.get('set-cookie')).toBeNull()
   })
 })

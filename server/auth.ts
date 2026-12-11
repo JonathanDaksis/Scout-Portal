@@ -7,7 +7,9 @@ import { collections, type UserDoc } from './db.js'
 import { HttpError, forbidden } from './errors.js'
 
 const COOKIE = 'scout_session'
-const MAX_AGE_SECONDS = 60 * 60 * 24 * 30
+/** Sign-ins last 180 days and renew while the app is in use, so active leaders never have to sign in again. */
+const MAX_AGE_SECONDS = 60 * 60 * 24 * 180
+const RENEW_AFTER_SECONDS = 60 * 60 * 24
 
 export type Env = { Variables: { user: UserDoc } }
 
@@ -50,8 +52,11 @@ export const requireUser = createMiddleware<Env>(async (c, next) => {
   const token = getCookie(c, COOKIE)
   if (!token) throw new HttpError(401, 'Not signed in')
   let userId: string | undefined
+  let issuedAt = 0
   try {
-    userId = (await jwtVerify(token, secret())).payload.sub
+    const { payload } = await jwtVerify(token, secret())
+    userId = payload.sub
+    issuedAt = payload.iat ?? 0
   } catch {
     throw new HttpError(401, 'Not signed in')
   }
@@ -59,6 +64,8 @@ export const requireUser = createMiddleware<Env>(async (c, next) => {
   const user = userId ? await users.findOne({ _id: userId }) : null
   if (!user || !user.active) throw new HttpError(401, 'Not signed in')
   c.set('user', user)
+  // Sliding expiry: once a day, hand out a fresh 180-day session.
+  if (Date.now() / 1000 - issuedAt > RENEW_AFTER_SECONDS) await startSession(c, user._id)
   await next()
 })
 
