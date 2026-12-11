@@ -90,7 +90,7 @@ app.post('/auth/register', async (c) => {
   await Promise.all(admins.map((a) => sendMail({
     to: a.email,
     subject: `New sign-up waiting for approval: ${doc.full_name}`,
-    text: `${doc.full_name} (${doc.email}) asked for a leader account.\n\nOpen Admin → Leaders in Scout Scoring to approve or reject it.`,
+    text: `${doc.full_name} (${doc.email}) asked for a leader account.\n\nOpen Admin → Leaders in Scouts Portal to approve or reject it.`,
   }).catch((err) => console.error('[mail] sign-up notice failed', err))))
   return c.json({ ok: true }, 201)
 })
@@ -122,7 +122,7 @@ app.post('/auth/forgot', async (c) => {
     subject: ar ? `رمز إعادة تعيين كلمة المرور: ${code}` : `Your password reset code: ${code}`,
     text: ar
       ? `رمز إعادة تعيين كلمة المرور الخاص بك هو: ${code}\n\nالرمز صالح لمدة ١٠ دقائق. إذا لم تطلب ذلك، تجاهل هذه الرسالة.`
-      : `Your Scout Scoring password reset code is: ${code}\n\nIt expires in 10 minutes. If you didn't ask for this, ignore this email.`,
+      : `Your Scouts Portal password reset code is: ${code}\n\nIt expires in 10 minutes. If you didn't ask for this, ignore this email.`,
   })
   return ok(c)
 })
@@ -443,7 +443,7 @@ app.post('/profiles/:id/approve', requireAdmin, async (c) => {
   const ar = user.language === 'ar'
   await sendMail({
     to: user.email,
-    subject: ar ? 'تمت الموافقة على حسابك' : 'Your Scout Scoring account is approved',
+    subject: ar ? 'تمت الموافقة على حسابك' : 'Your Scouts Portal account is approved',
     text: ar ? 'تمت الموافقة على حسابك. يمكنك الآن تسجيل الدخول.' : 'Your account has been approved. You can sign in now.',
   }).catch((err) => console.error('[mail] approval notice failed', err))
   return c.json(publicUser(user))

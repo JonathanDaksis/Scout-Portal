@@ -1,7 +1,7 @@
 import type { Dict } from './en'
 
 export const ar: Dict = {
-  appName: 'نقاط الكشافة',
+  appName: 'بوابة الكشافة',
   language: 'اللغة',
   switchLang: 'English',
 

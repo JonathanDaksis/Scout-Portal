@@ -35,6 +35,6 @@ export async function sendMail(mail: Mail) {
     }
     return
   }
-  const from = process.env.MAIL_FROM || `Scout Scoring <${process.env.SMTP_USER}>`
+  const from = process.env.MAIL_FROM || `Scouts Portal <${process.env.SMTP_USER}>`
   await t.sendMail({ from, ...mail })
 }

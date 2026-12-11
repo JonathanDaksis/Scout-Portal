@@ -1,5 +1,5 @@
 export const en = {
-  appName: 'Scout Scoring',
+  appName: 'Scouts Portal',
   language: 'Language',
   switchLang: 'عربي',
 

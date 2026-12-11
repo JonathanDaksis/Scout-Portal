@@ -1,4 +1,4 @@
-# Scout Scoring System
+# Scouts Portal
 
 A shared website where scout leaders score the children in **Ashbal** and **Kashafeen**.
 It works in English and Arabic, on phones and laptops.
