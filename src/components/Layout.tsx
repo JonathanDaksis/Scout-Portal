@@ -188,7 +188,7 @@ export default function Layout() {
       </aside>
 
       <main style={{ paddingTop: 'max(1rem, env(safe-area-inset-top))' }}
-        className={`px-4 pb-[calc(6rem+env(safe-area-inset-bottom))] md:pe-0 md:!pt-8 md:pb-16 md:transition-[padding] md:duration-300 md:ease-[var(--ease-drawer)] motion-reduce:transition-none ${
+        className={`ps-[max(1rem,env(safe-area-inset-left))] pe-[max(1rem,env(safe-area-inset-right))] pb-[calc(6rem+env(safe-area-inset-bottom))] md:pe-0 md:!pt-8 md:pb-16 md:transition-[padding] md:duration-300 md:ease-[var(--ease-drawer)] motion-reduce:transition-none ${
         collapsed ? 'md:ps-[76px]' : 'md:ps-60'}`}>
         <div key={location.pathname} className="page-enter mx-auto max-w-6xl md:px-8">
           <Outlet />
@@ -197,7 +197,7 @@ export default function Layout() {
 
       {/* Phone: iOS-style bottom tab bar. Four daily tabs plus "More". */}
       <nav aria-label={t('menu')} className="material fixed inset-x-0 bottom-0 z-30 border-t md:hidden"
-        style={{ borderColor: 'var(--hairline)', paddingBottom: 'env(safe-area-inset-bottom)' }}>
+        style={{ borderColor: 'var(--hairline)', paddingBottom: 'env(safe-area-inset-bottom)', paddingInline: 'env(safe-area-inset-left) env(safe-area-inset-right)' }}>
         <ul className="mx-auto grid max-w-lg grid-cols-5">
           {tabs.map((l) => {
             const active = current === l.to
