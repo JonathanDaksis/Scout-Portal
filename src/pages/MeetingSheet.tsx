@@ -47,7 +47,7 @@ export default function MeetingSheet() {
   const [pending, setPending] = useState<Set<string>>(new Set())
   const [addingWeekly, setAddingWeekly] = useState(false)
   const [focusId, setFocusId] = useState<string | null>(null)   // phone: the scout being ticked
-  const [listOpen, setListOpen] = useState(false)
+  const [jump, setJump] = useState('')   // phone: scout search
   const inflight = useRef(0)
   const swipe = useRef<{ x: number; y: number } | null>(null)
 
@@ -70,16 +70,16 @@ export default function MeetingSheet() {
     return map
   }, [entries])
 
+  const allKids = useMemo(() => (children ?? []).filter((c) => c.active && c.section_id === meeting?.section_id),
+    [children, meeting?.section_id])
   const kids = useMemo(() => {
     const q = search.trim().toLowerCase()
-    return (children ?? [])
-      .filter((c) => c.active && c.section_id === meeting?.section_id)
-      .filter((c) => !q || c.full_name.toLowerCase().includes(q))
-  }, [children, meeting?.section_id, search])
+    return allKids.filter((c) => !q || c.full_name.toLowerCase().includes(q))
+  }, [allKids, search])
 
   const patrolName = new Map((patrols ?? []).map((p) => [p.id, p.name]))
-  const focusIdx = Math.max(0, kids.findIndex((c) => c.id === focusId))
-  const focusKid = kids[focusIdx]
+  const focusIdx = Math.max(0, allKids.findIndex((c) => c.id === focusId))
+  const focusKid = allKids[focusIdx]
   const canChange = (createdBy: string) => isAdmin || createdBy === profile?.id
   const childName = (childId: string) => children?.find((c) => c.id === childId)?.full_name ?? ''
 
@@ -181,8 +181,9 @@ export default function MeetingSheet() {
     } catch (err) { toastError(err) }
   }
 
+  /** Everything this scout earned in this meeting (the entries list is already limited to it). */
   const childTotal = (childId: string) =>
-    columns.reduce((sum, col) => sum + (cells.get(cellKey(childId, col.key))?.points ?? 0), 0)
+    (entries ?? []).reduce((sum, e) => (e.child_id === childId ? sum + e.points : sum), 0)
 
   const renderCell = (childId: string, col: Column) => {
     const k = cellKey(childId, col.key)
@@ -217,7 +218,7 @@ export default function MeetingSheet() {
 
   return (
     <>
-      <div className="mb-4">
+      <div className="mb-4 hidden md:block">
         <button onClick={() => navigate('/meetings')} className="pressable -ms-1 inline-flex min-h-9 items-center gap-0.5 text-[17px] text-brand-700"><BackIcon size={20} className="rtl:-scale-x-100" />{t('meetingsTitle')}</button>
         <div className="mt-1 flex flex-wrap items-end justify-between gap-x-3 gap-y-3">
           <div className="min-w-0">
@@ -238,7 +239,7 @@ export default function MeetingSheet() {
         </div>
       </div>
 
-      {!entries ? <Loading /> : kids.length === 0 ? <Empty text={search ? undefined : t('noChildrenInSection')} /> : (
+      {!entries ? <Loading /> : allKids.length === 0 ? <Empty text={t('noChildrenInSection')} /> : (
         <>
           {/* Desktop / tablet: grid */}
           <div className="card hidden max-h-[75vh] overflow-auto md:block">
@@ -265,14 +266,16 @@ export default function MeetingSheet() {
             </table>
           </div>
 
-          {/* Phone: one scout at a time, every parameter as a switch row */}
+          {/* Phone: one scout at a time. Search on top, the scout's name as the title, parameters as tiles. */}
           {focusKid && (() => {
             const go = (d: number) => {
-              const n = kids[focusIdx + d]
+              const n = allKids[focusIdx + d]
               if (n) setFocusId(n.id)
             }
-            const tickedCount = (id: string) => columns.filter((col) => cells.has(cellKey(id, col.key))).length
             const rtl = document.documentElement.dir === 'rtl'
+            const q = jump.trim().toLowerCase()
+            const results = q ? allKids.filter((c) => c.full_name.toLowerCase().includes(q)).slice(0, 6) : []
+            const shortName = focusKid.full_name.split(/\s+/).slice(0, 2).join(' ')
             return (
               <div className="md:hidden"
                 onTouchStart={(e) => { swipe.current = { x: e.touches[0].clientX, y: e.touches[0].clientY } }}
@@ -284,18 +287,39 @@ export default function MeetingSheet() {
                   const dy = e.changedTouches[0].clientY - st.y
                   if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 1.6) go((dx < 0) !== rtl ? 1 : -1)
                 }}>
-                <div className="mb-3 flex items-center justify-between gap-3 px-1">
-                  <p className="text-[15px] text-slate-500" dir="ltr">{focusIdx + 1} / {kids.length}</p>
-                  <button className="btn btn-soft btn-sm" onClick={() => setListOpen(true)}>{t('navChildren')}</button>
+                <button onClick={() => navigate('/meetings')} className="pressable -ms-1 mb-2 inline-flex min-h-9 items-center gap-0.5 text-[17px] text-brand-700">
+                  <BackIcon size={20} className="rtl:-scale-x-100" />{t('meetingsTitle')}
+                </button>
+
+                <div className="relative">
+                  <SearchIcon size={18} className="pointer-events-none absolute start-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                  <input type="search" className="input ps-10" placeholder={t('searchScouts')} value={jump} onChange={(e) => setJump(e.target.value)} aria-label={t('searchScouts')} />
                 </div>
+                {q && (
+                  <ul className="card list mt-2 overflow-hidden">
+                    {results.length === 0 ? <li className="px-4 py-3 text-[15px] text-slate-500">{t('noResults')}</li> : results.map((c) => (
+                      <li key={c.id}>
+                        <button type="button" className="row w-full text-start" onClick={() => { setFocusId(c.id); setJump('') }}>
+                          <span className="min-w-0 flex-1 truncate text-[16px] font-medium">{c.full_name}</span>
+                          <PointsBadge points={childTotal(c.id)} />
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
 
                 <div key={focusKid.id} className="page-enter">
-                  <div className="mb-3 flex items-start justify-between gap-3 px-1">
+                  <div className="mt-5 mb-4 flex items-start justify-between gap-3">
                     <div className="min-w-0">
-                      <h2 className="text-[24px] font-bold leading-tight tracking-[-0.02em]">{focusKid.full_name}</h2>
-                      {focusKid.patrol_id && <p className="text-[15px] text-slate-500">{patrolName.get(focusKid.patrol_id)}</p>}
+                      <h1 className="text-[32px] font-bold leading-[1.1] tracking-[-0.03em]">{shortName}</h1>
+                      <p className="mt-1 text-[13px] text-slate-500">
+                        {fmtDate(meeting.date)}{meeting.title && ` · ${meeting.title}`} · <span dir="ltr">{focusIdx + 1} / {allKids.length}</span>
+                      </p>
                     </div>
-                    <PointsBadge points={childTotal(focusKid.id)} />
+                    <div className="flex shrink-0 flex-col items-end gap-1">
+                      <PointsBadge points={childTotal(focusKid.id)} />
+                      <span className="text-[11px] text-slate-500">{t('meetingTotal')}</span>
+                    </div>
                   </div>
 
                   <ul className="card list overflow-hidden">
@@ -303,22 +327,21 @@ export default function MeetingSheet() {
                       const k = cellKey(focusKid.id, col.key)
                       const entry = cells.get(k)
                       const locked = entry && !canChange(entry.created_by)
+                      const tone = col.points < 0 ? 'red' : col.points > 0 ? 'green' : 'brand'
+                      const fill = tone === 'red' ? 'bg-[#d70015]' : tone === 'green' ? 'bg-[#248a3d]' : 'bg-brand-600'
+                      const text = tone === 'red' ? 'text-red-600' : tone === 'green' ? 'text-emerald-600' : 'text-slate-500'
                       return (
                         <li key={col.key}>
-                          <button type="button" role="switch" aria-checked={Boolean(entry)} onClick={() => toggle(focusKid.id, col)}
-                            className={`row min-h-14 w-full text-start`}>
+                          <button type="button" role="checkbox" aria-checked={Boolean(entry)} onClick={() => toggle(focusKid.id, col)}
+                            className="row min-h-14 w-full text-start">
                             <span className="min-w-0 flex-1">
                               <span className={`block truncate text-[17px] ${col.weekly ? 'text-violet-700' : ''}`}>{col.label}</span>
                               {locked && <span className="flex items-center gap-1 text-[12px] text-slate-500"><LockIcon size={12} />{names.get(entry.created_by)}</span>}
                             </span>
-                            <span className={`text-[15px] font-medium tabular-nums transition-colors duration-200 ${
-                              !entry ? 'text-slate-500' : col.points < 0 ? 'text-red-600' : col.points > 0 ? 'text-emerald-600' : 'text-slate-500'}`} dir="ltr">{formatPoints(col.points)}</span>
-                            <span className={`relative inline-flex h-[31px] w-[51px] shrink-0 items-center rounded-full p-[2px] transition-colors duration-200 ${
-                              !entry ? 'bg-black/[0.12]'
-                                : col.points < 0 ? locked ? 'bg-[#ff3b30]/45' : 'bg-[#ff3b30]'
-                                : locked ? 'bg-[#34c759]/45' : 'bg-[#34c759]'}`}>
-                              <span className={`size-[27px] rounded-full bg-[#fff] shadow-[0_2px_6px_rgb(0_0_0/0.2)] transition-transform duration-300 ease-[var(--ease-out)] ${
-                                entry ? 'translate-x-5 rtl:-translate-x-5' : ''}`} />
+                            <span className={`text-[15px] font-semibold tabular-nums transition-colors duration-200 ${entry ? text : 'text-slate-500'}`} dir="ltr">{formatPoints(col.points)}</span>
+                            <span className={`flex size-7 shrink-0 items-center justify-center rounded-full text-[#fff] transition-[background-color,box-shadow] duration-200 ${
+                              entry ? `${fill} ${locked ? 'opacity-60' : ''}` : 'shadow-[inset_0_0_0_2px_var(--hairline-strong)]'}`}>
+                              {entry && <span key={entry.id} className="check-pop">{locked ? <LockIcon size={14} /> : <CheckIcon size={17} />}</span>}
                             </span>
                           </button>
                         </li>
@@ -331,29 +354,11 @@ export default function MeetingSheet() {
                   <button className="btn btn-outline" onClick={() => go(-1)} disabled={focusIdx === 0}>
                     <BackIcon size={18} className="rtl:-scale-x-100" />{t('previous')}
                   </button>
-                  <button className="btn btn-primary" onClick={() => go(1)} disabled={focusIdx === kids.length - 1}>
+                  <button className="btn btn-primary" onClick={() => go(1)} disabled={focusIdx === allKids.length - 1}>
                     {t('next')}<BackIcon size={18} className="-scale-x-100 rtl:scale-x-100" />
                   </button>
                 </div>
-
-                {listOpen && (
-                  <Modal title={t('navChildren')} onClose={() => setListOpen(false)}>
-                    <input type="search" className="input mb-3" placeholder={t('search')} value={search} onChange={(e) => setSearch(e.target.value)} />
-                    <ul className="list overflow-hidden rounded-[14px] bg-slate-50">
-                      {kids.map((c) => (
-                        <li key={c.id}>
-                          <button type="button" className="row w-full text-start" onClick={() => { setFocusId(c.id); setListOpen(false) }}>
-                            <span className="min-w-0 flex-1">
-                              <span className={`block truncate text-[16px] ${c.id === focusKid.id ? 'font-semibold text-brand-700' : 'font-medium'}`}>{c.full_name}</span>
-                              <span className="block text-[13px] text-slate-500" dir="ltr">{tickedCount(c.id)} / {columns.length}</span>
-                            </span>
-                            <PointsBadge points={childTotal(c.id)} />
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  </Modal>
-                )}
+                <button className="btn btn-ghost mt-3 w-full text-brand-700" onClick={() => setAddingWeekly(true)}><PlusIcon size={16} />{t('addWeeklyParam')}</button>
               </div>
             )
           })()}
