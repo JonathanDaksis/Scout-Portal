@@ -10,6 +10,8 @@ export interface Profile {
   pending?: boolean
   /** Default group: Meetings, Scouts and Leaderboard open on it. */
   section_id?: string | null
+  /** Short nickname set by the admin. */
+  nickname?: string | null
 }
 
 export interface Section {

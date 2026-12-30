@@ -90,7 +90,7 @@ export default function LeadersAdmin() {
               </span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-[16px] font-medium">{p.full_name}{p.id === me?.id && <span className="text-[13px] font-normal text-slate-500"> ({t('you')})</span>}</span>
-                <span className="block truncate text-[13px] text-slate-500" dir="ltr">{p.email}</span>
+                <span className="block truncate text-[13px] text-slate-500">{p.nickname && <span className="font-medium text-brand-700">“{p.nickname}” · </span>}<span dir="ltr">{p.email}</span></span>
               </span>
               <span className="flex shrink-0 flex-col items-end gap-1">
                 <span className={`chip ${p.section_id ? 'bg-slate-100 text-slate-700' : 'bg-amber-50 text-amber-700'}`}>{p.section_id ? groupName(p) : t('noGroup')}</span>
@@ -106,6 +106,7 @@ export default function LeadersAdmin() {
         <Modal title={open.full_name} onClose={() => setOpenId(null)}>
           <div className="space-y-5 pb-2">
             <p className="-mt-2 truncate text-[14px] text-slate-500" dir="ltr">{open.email}</p>
+            <NicknameField key={open.id} profile={open} onSave={(nickname) => patch(open, { nickname })} />
             <div>
               <p className="label">{t('defaultGroup')}</p>
               <Segmented ariaLabel={t('defaultGroup')} value={open.section_id ?? null}
@@ -211,5 +212,24 @@ function ResetPasswordModal({ profile, onClose }: { profile: Profile; onClose: (
         <button className="btn btn-primary w-full" disabled={busy}>{t('resetPassword')}</button>
       </form>
     </Modal>
+  )
+}
+
+/** Saves when you leave the field or press Enter, and only if the text changed. */
+function NicknameField({ profile, onSave }: { profile: Profile; onSave: (nickname: string | null) => void }) {
+  const { t } = useT()
+  const [text, setText] = useState(profile.nickname ?? '')
+  const commit = () => {
+    const next = text.trim()
+    if (next !== (profile.nickname ?? '')) onSave(next || null)
+  }
+  return (
+    <div>
+      <label className="label" htmlFor="nickname">{t('nickname')}</label>
+      <input id="nickname" className="input" value={text} maxLength={40} placeholder={t('nicknamePlaceholder')}
+        onChange={(e) => setText(e.target.value)} onBlur={commit}
+        onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur() } }} />
+      <p className="mt-1.5 text-[12px] text-slate-500">{t('nicknameHint')}</p>
+    </div>
   )
 }

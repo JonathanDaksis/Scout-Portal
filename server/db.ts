@@ -19,6 +19,8 @@ export interface UserDoc {
   pending?: boolean
   /** The leader's default group (section); Meetings, Scouts and Leaderboard open on it. */
   section_id?: string | null
+  /** A short nickname the admin sets for the leader. */
+  nickname?: string | null
 }
 
 /** A one-time password-reset code (stored hashed; MongoDB deletes it after expires_at). */

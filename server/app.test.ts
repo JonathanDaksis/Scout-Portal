@@ -202,6 +202,15 @@ describe('seasons', () => {
   })
 })
 
+describe('leader nickname', () => {
+  it('the admin sets and clears a nickname; leaders cannot', async () => {
+    expect((await leader.patch(`/profiles/${ids.leader}`, { nickname: 'Cap' })).status).toBe(403)
+    expect((await admin.patch(`/profiles/${ids.leader}`, { nickname: '  Cap  ' })).data.nickname).toBe('Cap')
+    expect((await admin.get('/profiles')).data.find((p: { id: string }) => p.id === ids.leader).nickname).toBe('Cap')
+    expect((await admin.patch(`/profiles/${ids.leader}`, { nickname: '' })).data.nickname).toBeNull()
+  })
+})
+
 describe('deleting scouts', () => {
   it('only an inactive scout can be deleted, and only by the admin', async () => {
     const kid = (await admin.post('/children', { full_name: 'Temp Scout', section_id: ids.ashbal })).data.id

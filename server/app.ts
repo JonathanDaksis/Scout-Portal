@@ -438,6 +438,7 @@ app.patch('/profiles/:id', requireAdmin, async (c) => {
   if (id === me(c)._id && (b.is_admin !== undefined || b.active !== undefined)) throw badRequest("You can't change your own role or status")
   const set: Partial<UserDoc> = {}
   if (b.section_id !== undefined) set.section_id = await optSection(b.section_id)
+  if (b.nickname !== undefined) set.nickname = optStr(b.nickname, 'nickname', 40)
   if (b.is_admin !== undefined) set.is_admin = bool(b.is_admin, 'is_admin')
   if (b.active !== undefined) set.active = bool(b.active, 'active')
   if (b.full_name !== undefined) set.full_name = str(b.full_name, 'full_name')
