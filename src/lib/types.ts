@@ -8,6 +8,8 @@ export interface Profile {
   active: boolean
   language: Lang
   pending?: boolean
+  /** Default group: Meetings, Scouts and Leaderboard open on it. */
+  section_id?: string | null
 }
 
 export interface Section {

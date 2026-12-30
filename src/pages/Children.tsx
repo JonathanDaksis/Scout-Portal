@@ -2,7 +2,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { useT } from '../i18n'
 import type { DictKey } from '../i18n/en'
 import { useAuth } from '../lib/auth'
-import { useChildren, useCurrentSeason, useLeaderboard, usePatrols, useSections } from '../lib/queries'
+import { useChildren, useCurrentSeason, useDefaultSectionId, useLeaderboard, usePatrols, useSections } from '../lib/queries'
 import { ageFrom, gradeLabel } from '../lib/grades'
 import type { Child } from '../lib/types'
 import { Empty, Loading, PageHeader, SectionTabs } from '../components/ui'
@@ -14,7 +14,9 @@ export default function Children() {
   const { isAdmin } = useAuth()
   // Filters live in the URL so the list keeps its filters when you come back from a scout page.
   const [params, setParams] = useSearchParams()
-  const sectionId = params.get('section')
+  const defaultSection = useDefaultSectionId()
+  const sectionParam = params.get('section')   // 'all' = every group, otherwise a section id
+  const sectionId = sectionParam === 'all' ? null : sectionParam ?? defaultSection
   const patrolId = params.get('patrol') ?? ''
   const gender = params.get('gender') ?? ''
   const grade = params.get('grade') ?? ''
@@ -80,7 +82,7 @@ export default function Children() {
       <div className="mb-4 space-y-3">
         <div className="flex flex-wrap items-center gap-3">
           {sections && <SectionTabs sections={sections} value={sectionId} allowAll
-            onChange={(id) => { const next = new URLSearchParams(params); if (id) next.set('section', id); else next.delete('section'); next.delete('patrol'); next.delete('grade'); setParams(next, { replace: true }) }} />}
+            onChange={(id) => { const next = new URLSearchParams(params); next.set('section', id ?? 'all'); next.delete('patrol'); next.delete('grade'); setParams(next, { replace: true }) }} />}
           <input type="search" className="input order-first min-w-0 basis-full sm:order-none sm:basis-auto sm:max-w-xs sm:flex-1" placeholder={t('searchScouts')} value={search}
             onChange={(e) => set('q', e.target.value)} />
         </div>
@@ -102,7 +104,7 @@ export default function Children() {
             </select>
           )}
           {filtersOn && (
-            <button className="btn btn-soft" onClick={() => setParams(sectionId ? { section: sectionId } : {}, { replace: true })}>
+            <button className="btn btn-soft" onClick={() => setParams({ section: sectionId ?? 'all' }, { replace: true })}>
               {t('clearFilters')}
             </button>
           )}

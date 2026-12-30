@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { useT } from '../i18n'
 import { api } from '../lib/api'
-import { keys, useMeetings, useProfileNames, useSections } from '../lib/queries'
+import { keys, useDefaultSectionId, useMeetings, useProfileNames, useSections } from '../lib/queries'
 import type { Meeting } from '../lib/types'
 import { Empty, Field, Loading, Modal, PageHeader, SectionTabs } from '../components/ui'
 import { PastSeasonNotice, SeasonSelect } from '../components/SeasonSelect'
@@ -25,7 +25,9 @@ export default function Meetings() {
   const names = useProfileNames()
 
   const sectionName = new Map((sections ?? []).map((s) => [s.id, pick(s)]))
-  const list = (meetings ?? []).filter((m) => !sectionId || m.section_id === sectionId)
+  const defaultSection = useDefaultSectionId()
+  const activeSection = sectionId ?? defaultSection
+  const list = (meetings ?? []).filter((m) => m.section_id === activeSection)
 
   return (
     <>
@@ -34,10 +36,10 @@ export default function Meetings() {
         <button className="btn btn-primary" onClick={() => setCreating(true)}><PlusIcon size={16} />{t('newMeeting')}</button>
       </PageHeader>
       <PastSeasonNotice seasonId={seasonId} />
-      {sections && <div className="mb-4"><SectionTabs sections={sections} value={sectionId} onChange={setSectionId} allowAll /></div>}
+      {sections && <div className="mb-4"><SectionTabs sections={sections} value={activeSection} onChange={setSectionId} /></div>}
 
       {isLoading || !seasonId ? <Loading /> : list.length === 0 ? <Empty /> : (
-        <ul key={sectionId ?? 'all'} className="stagger card list overflow-hidden">
+        <ul key={activeSection ?? ''} className="stagger card list overflow-hidden">
           {list.map((m) => (
             <li key={m.id}>
               <Link to={`/meetings/${m.id}`} className="row min-h-16">
@@ -53,7 +55,7 @@ export default function Meetings() {
       )}
 
       {creating && sections && (
-        <NewMeetingModal defaultSection={sectionId ?? sections[0]?.id} onClose={() => setCreating(false)} />
+        <NewMeetingModal defaultSection={activeSection ?? sections[0]?.id} onClose={() => setCreating(false)} />
       )}
     </>
   )

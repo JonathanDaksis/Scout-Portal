@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useT } from '../i18n'
-import { useCategories, useLeaderboard, usePatrols, useRatingAvgs, useSections } from '../lib/queries'
+import { useCategories, useDefaultSectionId, useLeaderboard, usePatrols, useRatingAvgs, useSections } from '../lib/queries'
 import { rankRows } from '../lib/scoring'
 import { Empty, Loading, PageHeader, SectionTabs, StarRating } from '../components/ui'
 import { PastSeasonNotice, SeasonSelect } from '../components/SeasonSelect'
@@ -18,7 +18,8 @@ export default function Leaderboard() {
   const { data: rows, isLoading } = useLeaderboard(seasonId)
   const { data: avgs } = useRatingAvgs(seasonId)
 
-  const activeSection = sectionId ?? sections?.[0]?.id ?? null
+  const defaultSection = useDefaultSectionId()
+  const activeSection = sectionId ?? defaultSection
   const patrolName = new Map((patrols ?? []).map((p) => [p.id, p.name]))
   const hasPatrols = (patrols?.length ?? 0) > 0
   const activeCats = (categories ?? []).filter((c) => c.active)

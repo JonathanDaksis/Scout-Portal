@@ -414,17 +414,27 @@ app.post('/profiles', requireAdmin, async (c) => {
   if (await users.findOne({ email })) throw new HttpError(409, 'A leader with this email already exists')
   const doc: UserDoc = {
     _id: newId(), email, full_name: str(b.full_name, 'full_name'), password_hash: await hashPassword(validPassword(b.password)),
-    is_admin: false, active: true, language: 'en', created_at: now(),
+    is_admin: false, active: true, language: 'en', created_at: now(), section_id: await optSection(b.section_id),
   }
   await users.insertOne(doc)
   return c.json(publicUser(doc), 201)
 })
 
+/** A section id (or null = no default group), checked against the real sections. */
+async function optSection(v: unknown): Promise<string | null> {
+  if (v === undefined || v === null || v === '') return null
+  const { sections } = await collections()
+  const section = await sections.findOne({ _id: str(v, 'section_id') })
+  if (!section) throw notFound('Section not found')
+  return section._id
+}
+
 app.patch('/profiles/:id', requireAdmin, async (c) => {
   const id = c.req.param('id')
-  if (id === me(c)._id) throw badRequest("You can't change your own role or status")
   const b = await body(c)
+  if (id === me(c)._id && (b.is_admin !== undefined || b.active !== undefined)) throw badRequest("You can't change your own role or status")
   const set: Partial<UserDoc> = {}
+  if (b.section_id !== undefined) set.section_id = await optSection(b.section_id)
   if (b.is_admin !== undefined) set.is_admin = bool(b.is_admin, 'is_admin')
   if (b.active !== undefined) set.active = bool(b.active, 'active')
   if (b.full_name !== undefined) set.full_name = str(b.full_name, 'full_name')
@@ -512,11 +522,10 @@ app.get('/meetings/:id', async (c) => {
   return c.json({ meeting: meeting ? out(meeting) : null, weekly: weekly.map(out) })
 })
 
-app.delete('/meetings/:id', async (c) => {
+app.delete('/meetings/:id', requireAdmin, async (c) => {
   const { meetings, meetingParameters } = await collections()
   const meeting = await meetings.findOne({ _id: c.req.param('id') })
   if (!meeting) throw notFound()
-  if (!canChange(me(c), meeting.created_by)) throw forbidden('Only the leader who created this meeting (or the admin) can delete it')
   await removeEntries({ meeting_id: meeting._id }, me(c))
   await meetingParameters.deleteMany({ meeting_id: meeting._id })
   await meetings.deleteOne({ _id: meeting._id })

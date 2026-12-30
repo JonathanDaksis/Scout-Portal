@@ -76,5 +76,5 @@ export const requireAdmin = createMiddleware<Env>(async (c, next) => {
 
 /** The user as the API returns it (never includes the password hash). */
 export function publicUser(u: UserDoc) {
-  return { id: u._id, email: u.email, full_name: u.full_name, is_admin: u.is_admin, active: u.active, language: u.language, pending: Boolean(u.pending) }
+  return { id: u._id, email: u.email, full_name: u.full_name, is_admin: u.is_admin, active: u.active, language: u.language, pending: Boolean(u.pending), section_id: u.section_id ?? null }
 }

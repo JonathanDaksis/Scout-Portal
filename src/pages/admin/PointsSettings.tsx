@@ -102,7 +102,29 @@ function SettingsEditor({ rows, table, valueField, valueLabel, hint, addLabel, q
   return (
     <>
       <p className="mb-4 text-sm text-slate-600">{t(hint)}</p>
-      <div className="card overflow-x-auto">
+      {/* Phone: one editable block per item, every action in view (no sideways scrolling) */}
+      <ul className="stagger space-y-3 md:hidden">
+        {draft.map((r, i) => (
+          <li key={r.id ?? `new-${i}`} className={`card space-y-3 p-4 ${r.active ? '' : 'opacity-60'}`}>
+            <div className="grid grid-cols-2 gap-2.5">
+              <label><span className="label">{t('nameEn')}</span><input className="input" dir="ltr" value={r.name_en} onChange={(e) => update(i, { name_en: e.target.value })} /></label>
+              <label><span className="label">{t('nameAr')}</span><input className="input" dir="rtl" value={r.name_ar} onChange={(e) => update(i, { name_ar: e.target.value })} /></label>
+              <label><span className="label">{t(valueLabel)}</span><IntInput className="input" allowNegative={allowNegative} value={r.value} onChange={(value) => update(i, { value })} /></label>
+              <label><span className="label">{t('order')}</span><input className="input" type="number" step={1} dir="ltr" value={r.sort} onChange={(e) => update(i, { sort: Math.trunc(Number(e.target.value)) })} /></label>
+            </div>
+            <label className="flex items-center justify-between gap-3 text-[15px]">
+              {t('active')}
+              <input type="checkbox" className="size-5" checked={r.active} onChange={(e) => update(i, { active: e.target.checked })} />
+            </label>
+            <div className="flex items-center justify-between gap-2 border-t pt-3" style={{ borderColor: 'var(--hairline)' }}>
+              <button className="btn btn-ghost text-red-600" onClick={() => remove(r, i)}>{t('delete')}</button>
+              <button className="btn btn-primary" disabled={!dirty(r, i)} onClick={() => save(r)}>{t('save')}</button>
+            </div>
+          </li>
+        ))}
+      </ul>
+
+      <div className="card hidden overflow-x-auto md:block">
         <table className="table">
           <thead>
             <tr>

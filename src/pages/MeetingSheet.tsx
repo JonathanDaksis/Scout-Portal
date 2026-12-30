@@ -365,7 +365,7 @@ export default function MeetingSheet() {
         </>
       )}
 
-      {canChange(meeting.created_by) && (
+      {isAdmin && (
         <div className="mt-8 flex justify-center">
           <button className="btn btn-danger" onClick={deleteMeeting}>{t('deleteMeeting')}</button>
         </div>

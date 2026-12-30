@@ -1,4 +1,5 @@
 import { useQuery, type QueryClient } from '@tanstack/react-query'
+import { useAuth } from './auth'
 import { api, qs } from './api'
 import type {
   AttendanceRow, Child, LeaderboardRow, Meeting, MeetingParameter, Parameter, Patrol, Profile,
@@ -31,6 +32,13 @@ export function invalidateScores(qc: QueryClient) {
 export const useSections = () => useQuery({
   queryKey: keys.sections, queryFn: () => api.get<Section[]>('/sections'), staleTime: Infinity,
 })
+
+/** The signed-in leader's default group (falls back to the first group). Null until sections load. */
+export function useDefaultSectionId() {
+  const { profile } = useAuth()
+  const { data: sections } = useSections()
+  return sections?.find((x) => x.id === profile?.section_id)?.id ?? sections?.[0]?.id ?? null
+}
 
 export const usePatrols = () => useQuery({ queryKey: keys.patrols, queryFn: () => api.get<Patrol[]>('/patrols') })
 

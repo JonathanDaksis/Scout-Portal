@@ -3,24 +3,26 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useT } from '../../i18n'
 import { useAuth } from '../../lib/auth'
 import { api } from '../../lib/api'
-import { keys, useProfiles } from '../../lib/queries'
+import { keys, useProfiles, useSections } from '../../lib/queries'
 import type { Profile } from '../../lib/types'
-import { Field, Loading, Modal } from '../../components/ui'
+import { Field, Loading, Modal, Segmented } from '../../components/ui'
 import { toast, toastError } from '../../components/toast'
-import { PlusIcon } from '../../components/icons'
+import { ChevronIcon, PlusIcon } from '../../components/icons'
 
 export default function LeadersAdmin() {
-  const { t } = useT()
+  const { t, pick } = useT()
   const qc = useQueryClient()
   const { profile: me } = useAuth()
   const { data: profiles, isLoading } = useProfiles()
+  const { data: sections } = useSections()
   const [adding, setAdding] = useState(false)
+  const [openId, setOpenId] = useState<string | null>(null)
   const [resetting, setResetting] = useState<Profile | null>(null)
 
   const patch = async (p: Profile, values: Partial<Profile>) => {
     try {
       await api.patch(`/profiles/${p.id}`, values)
-      qc.invalidateQueries({ queryKey: keys.profiles })
+      await qc.invalidateQueries({ queryKey: keys.profiles })
       if ('active' in values) toast(t(values.active ? 'toastLeaderEnabled' : 'toastLeaderDisabled'), values.active ? 'ok' : 'info')
       else toast(t('toastRoleUpdated'))
     } catch (err) { toastError(err) }
@@ -46,67 +48,84 @@ export default function LeadersAdmin() {
   if (isLoading) return <Loading />
   const pending = (profiles ?? []).filter((p) => p.pending)
   const leaders = (profiles ?? []).filter((p) => !p.pending)
+  const open = leaders.find((p) => p.id === openId) ?? null
+  const groupName = (p: Profile) => pick(sections?.find((x) => x.id === p.section_id))
+
   return (
     <>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <p className="min-w-0 max-w-xl text-[15px] text-slate-500">{t('leaderHint')}</p>
+        <button className="btn btn-primary shrink-0" onClick={() => setAdding(true)}><PlusIcon size={16} />{t('addLeader')}</button>
+      </div>
+
       {pending.length > 0 && (
-        <section className="card mb-6 p-4 shadow-[0_0_0_1.5px_var(--color-brand-500)]">
-          <h2 className="mb-3 flex items-center gap-2 font-semibold">
-            {t('pendingRequests')}
-            <span className="chip bg-brand-600 text-on-accent">{pending.length}</span>
-          </h2>
-          <ul className="stagger divide-y divide-black/[0.05]">
+        <section className="mb-6">
+          <h3 className="group-title">{t('pendingRequests')} · {pending.length}</h3>
+          <ul className="card list overflow-hidden">
             {pending.map((p) => (
-              <li key={p.id} className="flex flex-wrap items-center gap-2 py-2.5">
-                <div className="min-w-0 flex-1">
-                  <p className="truncate font-medium">{p.full_name}</p>
-                  <p className="truncate text-sm text-slate-500" dir="ltr">{p.email}</p>
+              <li key={p.id} className="px-4 py-3">
+                <p className="truncate text-[16px] font-medium">{p.full_name}</p>
+                <p className="mb-2.5 truncate text-[13px] text-slate-500" dir="ltr">{p.email}</p>
+                <div className="flex gap-2">
+                  <button className="btn btn-primary btn-sm" onClick={() => approve(p)}>{t('approve')}</button>
+                  <button className="btn btn-ghost btn-sm text-red-600" onClick={() => reject(p)}>{t('reject')}</button>
                 </div>
-                <button className="btn btn-primary btn-sm" onClick={() => approve(p)}>{t('approve')}</button>
-                <button className="btn btn-danger btn-sm" onClick={() => reject(p)}>{t('reject')}</button>
               </li>
             ))}
           </ul>
         </section>
       )}
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <p className="max-w-xl text-sm text-slate-600">{t('leaderHint')}</p>
-        <button className="btn btn-primary" onClick={() => setAdding(true)}><PlusIcon size={16} />{t('addLeader')}</button>
-      </div>
-      <div className="card overflow-x-auto">
-        <table className="table">
-          <thead><tr><th>{t('name')}</th><th>{t('email')}</th><th /><th /></tr></thead>
-          <tbody className="stagger">
-            {leaders.map((p) => {
-              const self = p.id === me?.id
-              return (
-                <tr key={p.id} className={p.active ? '' : 'text-slate-400'}>
-                  <td className="font-medium">{p.full_name}{self && <span className="text-xs text-slate-400"> ({t('you')})</span>}</td>
-                  <td dir="ltr" className="text-start">{p.email}</td>
-                  <td>
-                    <span className={`chip ${p.is_admin ? 'bg-brand-50 text-brand-700' : 'bg-slate-100 text-slate-600'}`}>
-                      {p.is_admin ? t('admin') : t('leader')}
-                    </span>
-                    {!p.active && <span className="chip ms-1 bg-red-50 text-red-700">{t('inactive')}</span>}
-                  </td>
-                  <td className="whitespace-nowrap text-end">
-                    <div className="row-actions">
-                    {!self && <>
-                      <button className="btn btn-soft btn-sm" onClick={() => patch(p, { is_admin: !p.is_admin })}>
-                        {p.is_admin ? t('removeAdmin') : t('makeAdmin')}
-                      </button>
-                      <button className="btn btn-soft btn-sm" onClick={() => patch(p, { active: !p.active })}>
-                        {p.active ? t('deactivate') : t('reactivate')}
-                      </button>
-                    </>}
-                    <button className="btn btn-soft btn-sm" onClick={() => setResetting(p)}>{t('resetPassword')}</button>
-                    </div>
-                  </td>
-                </tr>
-              )
-            })}
-          </tbody>
-        </table>
-      </div>
+
+      <ul className="stagger card list overflow-hidden">
+        {leaders.map((p) => (
+          <li key={p.id}>
+            <button type="button" className={`row min-h-16 w-full text-start ${p.active ? '' : 'opacity-60'}`} onClick={() => setOpenId(p.id)}>
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-brand-600/12 text-[14px] font-semibold text-brand-700">
+                {p.full_name.split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase()}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-[16px] font-medium">{p.full_name}{p.id === me?.id && <span className="text-[13px] font-normal text-slate-500"> ({t('you')})</span>}</span>
+                <span className="block truncate text-[13px] text-slate-500" dir="ltr">{p.email}</span>
+              </span>
+              <span className="flex shrink-0 flex-col items-end gap-1">
+                <span className={`chip ${p.section_id ? 'bg-slate-100 text-slate-700' : 'bg-amber-50 text-amber-700'}`}>{p.section_id ? groupName(p) : t('noGroup')}</span>
+                {(p.is_admin || !p.active) && <span className="text-[12px] text-slate-500">{[p.is_admin && t('admin'), !p.active && t('inactive')].filter(Boolean).join(' · ')}</span>}
+              </span>
+              <ChevronIcon size={16} className="shrink-0 text-slate-400 rtl:-scale-x-100" />
+            </button>
+          </li>
+        ))}
+      </ul>
+
+      {open && (
+        <Modal title={open.full_name} onClose={() => setOpenId(null)}>
+          <div className="space-y-5 pb-2">
+            <p className="-mt-2 truncate text-[14px] text-slate-500" dir="ltr">{open.email}</p>
+            <div>
+              <p className="label">{t('defaultGroup')}</p>
+              <Segmented ariaLabel={t('defaultGroup')} value={open.section_id ?? null}
+                options={[{ value: null as string | null, label: t('noGroup') }, ...(sections ?? []).map((x) => ({ value: x.id as string | null, label: pick(x) }))]}
+                onChange={(v) => patch(open, { section_id: v })} />
+              <p className="mt-1.5 text-[12px] text-slate-500">{t('leaderGroupHint')}</p>
+            </div>
+            <div>
+              <p className="group-title !px-0">{t('leaderAccount')}</p>
+              <ul className="list overflow-hidden rounded-[14px] bg-slate-50">
+                {open.id !== me?.id && (
+                  <>
+                    <li><button className="row w-full text-start" onClick={() => patch(open, { is_admin: !open.is_admin })}>
+                      <span className="flex-1">{open.is_admin ? t('removeAdmin') : t('makeAdmin')}</span></button></li>
+                    <li><button className="row w-full text-start" onClick={() => patch(open, { active: !open.active })}>
+                      <span className={`flex-1 ${open.active ? 'text-red-600' : ''}`}>{open.active ? t('deactivate') : t('reactivate')}</span></button></li>
+                  </>
+                )}
+                <li><button className="row w-full text-start" onClick={() => { setOpenId(null); setResetting(open) }}>
+                  <span className="flex-1">{t('resetPassword')}</span></button></li>
+              </ul>
+            </div>
+          </div>
+        </Modal>
+      )}
       {adding && <AddLeaderModal onClose={() => setAdding(false)} />}
       {resetting && <ResetPasswordModal profile={resetting} onClose={() => setResetting(null)} />}
     </>
@@ -116,7 +135,10 @@ export default function LeadersAdmin() {
 function AddLeaderModal({ onClose }: { onClose: () => void }) {
   const { t } = useT()
   const qc = useQueryClient()
+  const { pick } = useT()
+  const { data: sections } = useSections()
   const [form, setForm] = useState({ full_name: '', email: '', password: '' })
+  const [group, setGroup] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
   const submit = async (e: FormEvent) => {
@@ -124,7 +146,7 @@ function AddLeaderModal({ onClose }: { onClose: () => void }) {
     if (form.password.length < 8) return toast(t('passwordTooShort'), 'warning')
     setBusy(true)
     try {
-      await api.post('/profiles', form)
+      await api.post('/profiles', { ...form, section_id: group ?? sections?.[0]?.id ?? null })
       qc.invalidateQueries({ queryKey: keys.profiles })
       toast(t('leaderCreated'))
       onClose()
@@ -140,6 +162,11 @@ function AddLeaderModal({ onClose }: { onClose: () => void }) {
         <Field label={t('email')}>
           <input className="input" type="email" dir="ltr" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} required />
         </Field>
+        <div>
+          <p className="label">{t('defaultGroup')}</p>
+          <Segmented ariaLabel={t('defaultGroup')} value={group ?? sections?.[0]?.id ?? null} onChange={setGroup}
+            options={(sections ?? []).map((x) => ({ value: x.id as string | null, label: pick(x) }))} />
+        </div>
         <Field label={t('tempPassword')}>
           <input className="input" type="text" dir="ltr" autoComplete="off" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} required />
         </Field>

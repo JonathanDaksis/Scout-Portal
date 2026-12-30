@@ -17,6 +17,8 @@ export interface UserDoc {
   created_at: string
   /** Signed up from the login page and waiting for an admin to approve. */
   pending?: boolean
+  /** The leader's default group (section); Meetings, Scouts and Leaderboard open on it. */
+  section_id?: string | null
 }
 
 /** A one-time password-reset code (stored hashed; MongoDB deletes it after expires_at). */
