@@ -2,7 +2,7 @@
 import type { Filter } from 'mongodb'
 import { collections, newId, now, out, type Stored, type UserDoc } from './db.js'
 import { badRequest, forbidden, int, notFound, optStr, str } from './errors.js'
-import { EVAL_COUNTED, type EntryKind, type ScoreEntry } from '../src/lib/types'
+import { EVAL_COUNTED, type EntryKind, type ScoreEntry } from '../src/lib/types.js'
 import { bestOf } from '../src/lib/scoring.js'
 
 type EntryDoc = Stored<ScoreEntry>
