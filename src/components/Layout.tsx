@@ -100,7 +100,9 @@ export default function Layout() {
     { to: '/reports', key: 'navReports', icon: ChartIcon },
     ...(isAdmin ? [{ to: '/admin', key: 'navAdmin' as DictKey, icon: GearIcon }] : []),
   ]
-  const tabs = links.filter((l) => ['/', '/meetings', '/children', '/leaderboard'].includes(l.to))
+  // Phone bar order: Home sits in the middle, icon only.
+  const tabs = ['/children', '/meetings', '/', '/leaderboard']
+    .map((to) => links.find((l) => l.to === to)).filter((l): l is Link => Boolean(l))
   const moreLinks = links.filter((l) => !tabs.includes(l))
   const current = activeTab(location.pathname, links)
   const moreActive = ['/reports', '/admin', '/account'].some((p) => location.pathname.startsWith(p))
@@ -220,8 +222,8 @@ export default function Layout() {
               <li key={l.to}>
                 <NavLink to={l.to} end={l.to === '/'} ref={bar.register(l.to)} aria-label={t(l.key)} aria-current={active ? 'page' : undefined}
                   className={`pressable flex h-full flex-col items-center justify-center gap-0.5 pt-1.5 text-[10px] font-medium transition-colors duration-200 ${active ? 'text-brand-700' : 'text-slate-500'}`}>
-                  <span key={active ? 'on' : 'off'} className={active ? 'tab-settle' : 'inline-flex'}><Icon size={22} strokeWidth={active ? 2.1 : 1.6} /></span>
-                  <span className="max-w-full truncate px-0.5">{t(l.key)}</span>
+                  <span key={active ? 'on' : 'off'} className={active ? 'tab-settle' : 'inline-flex'}><Icon size={l.to === '/' ? 28 : 22} strokeWidth={active ? 2.1 : 1.6} /></span>
+                  {l.to !== '/' && <span className="max-w-full truncate px-0.5">{t(l.key)}</span>}
                 </NavLink>
               </li>
             )
