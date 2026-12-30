@@ -3,6 +3,8 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useT } from '../../i18n'
 import type { DictKey } from '../../i18n/en'
 import { api } from '../../lib/api'
+import { optimistic } from '../../lib/optimistic'
+import { confirmDialog } from '../../components/confirm'
 import { keys, useCategories, useParameters } from '../../lib/queries'
 import { Loading } from '../../components/ui'
 import { toast, toastError } from '../../components/toast'
@@ -74,15 +76,22 @@ function SettingsEditor({ rows, table, valueField, valueLabel, hint, addLabel, q
   const update = (i: number, patch: Partial<Row>) => setDraft(draft.map((r, j) => (j === i ? { ...r, ...patch } : r)))
   const dirty = (r: Row, i: number) => !r.id || JSON.stringify(r) !== JSON.stringify(rows[i])
 
+  type Item = { id: string; name_en: string; name_ar: string; sort: number; active: boolean } & Record<string, unknown>
+
   const save = async (r: Row) => {
     if (!r.name_en.trim() && !r.name_ar.trim()) return toast(t('name'), 'warning')
     const record = {
       name_en: r.name_en.trim() || r.name_ar.trim(), name_ar: r.name_ar.trim() || r.name_en.trim(),
       [valueField]: r.value, sort: r.sort, active: r.active,
     }
+    if (r.id) {
+      // Existing item: the list updates at once, the server follows in the background.
+      toast(t('saved'))
+      optimistic<Item>(qc, queryKey, (l) => l.map((x) => (x.id === r.id ? { ...x, ...record } : x)), () => api.patch(`/${table}/${r.id}`, record))
+      return
+    }
     try {
-      if (r.id) await api.patch(`/${table}/${r.id}`, record)
-      else await api.post(`/${table}`, record)
+      await api.post(`/${table}`, record)
       qc.invalidateQueries({ queryKey })
       toast(t('saved'))
     } catch (err) { toastError(err) }
@@ -90,13 +99,11 @@ function SettingsEditor({ rows, table, valueField, valueLabel, hint, addLabel, q
 
   const remove = async (r: Row, i: number) => {
     if (!r.id) return setDraft(draft.filter((_, j) => j !== i))
-    if (!confirm(t('confirmDelete'))) return
-    try {
-      // Already used in scores → the server deactivates it instead, so history keeps its name.
-      const res = await api.del<{ deactivated?: boolean }>(`/${table}/${r.id}`)
-      toast(res.deactivated ? t('inUseDeactivated') : t('deleted'), res.deactivated ? 'warning' : 'info')
-      qc.invalidateQueries({ queryKey })
-    } catch (err) { toastError(err) }
+    if (!(await confirmDialog({ title: r.name_en || r.name_ar, message: t('confirmDelete') }))) return
+    // Already used in scores → the server deactivates it instead, so history keeps its name.
+    let res: { deactivated?: boolean } = {}
+    const ok = await optimistic<Item>(qc, queryKey, (l) => l.filter((x) => x.id !== r.id), async () => { res = await api.del<{ deactivated?: boolean }>(`/${table}/${r.id}`) })
+    if (ok) toast(res.deactivated ? t('inUseDeactivated') : t('deleted'), res.deactivated ? 'warning' : 'info')
   }
 
   return (

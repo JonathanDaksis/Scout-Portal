@@ -1,3 +1,4 @@
+import { confirmDialog } from '../components/confirm'
 import { useState, type FormEvent } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
@@ -99,7 +100,7 @@ export default function ChildProfile() {
   const canEdit = (createdBy: string) => isAdmin || createdBy === profile?.id
 
   const remove = async (entry: EntryWithRefs) => {
-    if (!confirm(t('confirmDelete'))) return
+    if (!(await confirmDialog({ title: t('delete'), message: t('confirmDelete') }))) return
     try {
       await api.del(`/entries/${entry.id}`)
       invalidateScores(qc)

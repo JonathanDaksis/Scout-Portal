@@ -2,6 +2,8 @@ import { useState, type FormEvent } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useT } from '../../i18n'
 import { api } from '../../lib/api'
+import { optimistic } from '../../lib/optimistic'
+import { confirmDialog } from '../../components/confirm'
 import { keys, useChildren, usePatrols, useSections } from '../../lib/queries'
 import type { Patrol, Section } from '../../lib/types'
 import { toast, toastError } from '../../components/toast'
@@ -37,11 +39,13 @@ function SectionPatrols({ section }: { section: Section }) {
   const rename = async (p: Patrol) => {
     const next = prompt(t('patrolName'), p.name)?.trim()
     if (!next || next === p.name) return
-    try { await api.patch(`/patrols/${p.id}`, { name: next }); refresh(); toast(t('toastPatrolRenamed')) } catch (err) { toastError(err) }
+    toast(t('toastPatrolRenamed'))
+    optimistic<Patrol>(qc, keys.patrols, (l) => l.map((x) => (x.id === p.id ? { ...x, name: next } : x)), () => api.patch(`/patrols/${p.id}`, { name: next }))
   }
   const remove = async (p: Patrol) => {
-    if (!confirm(`${p.name}\n${t('confirmDelete')}`)) return
-    try { await api.del(`/patrols/${p.id}`); refresh(); toast(t('toastPatrolDeleted'), 'info') } catch (err) { toastError(err) }
+    if (!(await confirmDialog({ title: p.name, message: t('confirmDelete') }))) return
+    toast(t('toastPatrolDeleted'), 'info')
+    optimistic<Patrol>(qc, keys.patrols, (l) => l.filter((x) => x.id !== p.id), () => api.del(`/patrols/${p.id}`), () => qc.invalidateQueries({ queryKey: keys.children }))
   }
 
   return (

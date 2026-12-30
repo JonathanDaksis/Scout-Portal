@@ -202,6 +202,23 @@ describe('seasons', () => {
   })
 })
 
+describe('deleting scouts', () => {
+  it('only an inactive scout can be deleted, and only by the admin', async () => {
+    const kid = (await admin.post('/children', { full_name: 'Temp Scout', section_id: ids.ashbal })).data.id
+    expect((await admin.del(`/children/${kid}`)).status).toBe(400)
+    expect((await leader.del(`/children/${kid}`)).status).toBe(403)
+    expect((await admin.patch(`/children/${kid}`, { active: false })).status).toBe(200)
+    expect((await admin.del(`/children/${kid}`)).status).toBe(200)
+  })
+  it('only a deactivated leader can be deleted', async () => {
+    const lid = (await admin.post('/profiles', { full_name: 'Temp Leader', email: 'temp@example.com', password: 'temp-pass-1' })).data.id
+    expect((await admin.del(`/profiles/${lid}`)).status).toBe(400)
+    expect((await admin.patch(`/profiles/${lid}`, { active: false })).status).toBe(200)
+    expect((await admin.del(`/profiles/${lid}`)).status).toBe(200)
+    expect((await client().post('/auth/login', { email: 'temp@example.com', password: 'temp-pass-1' })).status).toBe(404)
+  })
+})
+
 describe('deactivation', () => {
   it('a deactivated leader is locked out immediately', async () => {
     expect((await admin.patch(`/profiles/${ids.leader}`, { active: false })).status).toBe(200)
@@ -231,8 +248,8 @@ describe('sign-up with admin approval', () => {
   it('the admin approves it', async () => {
     expect((await admin.post(`/profiles/${id}/approve`)).status).toBe(200)
     expect((await newbie.post('/auth/login', { email: 'new@example.com', password: 'newbie-pass' })).status).toBe(200)
-    // Approved accounts can no longer be "rejected" (deleted).
-    expect((await admin.del(`/profiles/${id}`)).status).toBe(404)
+    // An active leader can't be deleted: deactivate first.
+    expect((await admin.del(`/profiles/${id}`)).status).toBe(400)
   })
   it('rejecting deletes a pending sign-up', async () => {
     await client().post('/auth/register', { full_name: 'Spam', email: 'spam@example.com', password: 'spam-pass-1' })

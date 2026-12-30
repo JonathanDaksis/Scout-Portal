@@ -10,6 +10,7 @@ import {
 import { formatPoints } from '../lib/scoring'
 import type { ScoreEntry } from '../lib/types'
 import { Empty, Field, Loading, Modal, PointsBadge } from '../components/ui'
+import { confirmDialog } from '../components/confirm'
 import { PointsInput } from '../components/PointsInput'
 import { toast, toastError } from '../components/toast'
 import { BackIcon, CheckIcon, LockIcon, PlusIcon, SearchIcon, XIcon } from '../components/icons'
@@ -149,7 +150,7 @@ export default function MeetingSheet() {
   const tickAll = async (col: Column) => {
     const missing = kids.filter((c) => !cells.has(cellKey(c.id, col.key)))
     if (!missing.length) return toast(t('toastAllTicked'), 'info', { id: 'tick' })
-    if (!confirm(t('tickAllConfirm', { name: col.label }))) return
+    if (!(await confirmDialog({ title: col.label, message: t('tickAllConfirm', { name: col.label }), confirmLabel: t('tickAll'), danger: false }))) return
     try {
       const created = await api.post<ScoreEntry[]>('/entries', missing.map((c) => tickRow(c.id, col)))
       setCache((list) => [...list, ...created])
@@ -161,7 +162,7 @@ export default function MeetingSheet() {
   }
 
   const deleteWeekly = async (col: Column) => {
-    if (!confirm(t('confirmDelete'))) return
+    if (!(await confirmDialog({ title: col.label, message: t('confirmDelete') }))) return
     try {
       await api.del(`/weekly/${col.id}`)
       qc.invalidateQueries({ queryKey: keys.meeting(id) })
@@ -171,7 +172,7 @@ export default function MeetingSheet() {
   }
 
   const deleteMeeting = async () => {
-    if (!confirm(t('deleteMeetingConfirm'))) return
+    if (!(await confirmDialog({ title: t('deleteMeetingTitle'), message: t('deleteMeetingConfirm') }))) return
     try {
       await api.del(`/meetings/${id}`)
       qc.invalidateQueries({ queryKey: keys.meetings })

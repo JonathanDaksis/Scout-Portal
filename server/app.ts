@@ -288,6 +288,9 @@ app.patch('/children/:id', requireAdmin, async (c) => {
 app.delete('/children/:id', requireAdmin, async (c) => {
   const { children } = await collections()
   const id = c.req.param('id')
+  const child = await children.findOne({ _id: id }, { projection: { active: 1 } })
+  if (!child) throw notFound()
+  if (child.active) throw badRequest('Deactivate this scout first, then delete')
   await removeEntries({ child_id: id }, me(c))
   await children.deleteOne({ _id: id })
   return ok(c)
@@ -462,8 +465,11 @@ app.post('/profiles/:id/approve', requireAdmin, async (c) => {
 /** Reject a sign-up: only pending accounts can be deleted. */
 app.delete('/profiles/:id', requireAdmin, async (c) => {
   const { users } = await collections()
-  const res = await users.deleteOne({ _id: c.req.param('id'), pending: true })
-  if (!res.deletedCount) throw notFound()
+  const id = c.req.param('id')
+  if (id === me(c)._id) throw badRequest("You can't delete your own account")
+  // Only sign-up requests and deactivated leaders can be deleted.
+  const res = await users.deleteOne({ _id: id, $or: [{ pending: true }, { active: false }] })
+  if (!res.deletedCount) throw badRequest('Deactivate this leader first, then delete')
   return ok(c)
 })
 

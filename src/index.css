@@ -71,6 +71,8 @@
   /* A group of row actions: evenly spaced, never touching. */
   .row-actions { @apply inline-flex items-center justify-end gap-2; }
   .btn-ghost { @apply text-slate-600 hover:bg-black/[0.04] hover:text-slate-900; }
+  /* Solid red: the confirm button of a destructive pop-up. */
+  .btn-critical { @apply bg-red-600 text-white hover:bg-red-700; }
   .btn-danger { @apply bg-red-50 text-red-600 shadow-[0_0_0_1px_rgb(220_38_38/0.3)] hover:bg-red-600 hover:text-white; }
 
   .input {

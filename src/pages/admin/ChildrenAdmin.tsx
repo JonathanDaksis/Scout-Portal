@@ -3,13 +3,15 @@ import { Link } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { useT } from '../../i18n'
 import { api } from '../../lib/api'
+import { optimistic } from '../../lib/optimistic'
+import { confirmDialog } from '../../components/confirm'
 import { invalidateScores, keys, useChildren, usePatrols, useSections } from '../../lib/queries'
 import { parseChildrenCsv } from '../../lib/csv'
 import { CHILD_INFO_FIELDS, type Child, type ChildInfoField } from '../../lib/types'
 import type { DictKey } from '../../i18n/en'
 import { Empty, Field, Loading, Modal, SectionTabs } from '../../components/ui'
 import { toast, toastError } from '../../components/toast'
-import { PlusIcon } from '../../components/icons'
+import { ChevronIcon, PlusIcon } from '../../components/icons'
 
 export default function ChildrenAdmin() {
   const { t, pick } = useT()
@@ -22,7 +24,9 @@ export default function ChildrenAdmin() {
   const [showInactive, setShowInactive] = useState(false)
   const [editing, setEditing] = useState<Partial<Child> | null>(null)
   const [importing, setImporting] = useState(false)
+  const [actingId, setActing] = useState<string | null>(null)
 
+  const acting = (children ?? []).find((c) => c.id === actingId) ?? null
   const sectionName = new Map((sections ?? []).map((s) => [s.id, pick(s)]))
   const patrolName = new Map((patrols ?? []).map((p) => [p.id, p.name]))
   const hasPatrols = (patrols?.length ?? 0) > 0
@@ -33,12 +37,17 @@ export default function ChildrenAdmin() {
 
   const refresh = () => { qc.invalidateQueries({ queryKey: keys.children }); invalidateScores(qc) }
 
-  const setActive = async (c: Child, active: boolean) => {
-    try { await api.patch(`/children/${c.id}`, { active }); refresh(); toast(t(active ? 'toastScoutReactivated' : 'toastScoutDeactivated'), active ? 'ok' : 'info') } catch (err) { toastError(err) }
+  // Changes show at once; the server is told in the background and the change is undone if it fails.
+  const setActive = (c: Child, active: boolean) => {
+    toast(t(active ? 'toastScoutReactivated' : 'toastScoutDeactivated'), active ? 'ok' : 'info')
+    optimistic<Child>(qc, keys.children, (l) => l.map((x) => (x.id === c.id ? { ...x, active } : x)),
+      () => api.patch(`/children/${c.id}`, { active }), () => invalidateScores(qc))
   }
   const remove = async (c: Child) => {
-    if (!confirm(`${c.full_name}\n${t('confirmDelete')}`)) return
-    try { await api.del(`/children/${c.id}`); refresh(); toast(t('deleted'), 'info') } catch (err) { toastError(err) }
+    if (!(await confirmDialog({ title: c.full_name, message: t('deleteScoutConfirm') }))) return
+    setActing(null)
+    toast(t('deleted'), 'info')
+    optimistic<Child>(qc, keys.children, (l) => l.filter((x) => x.id !== c.id), () => api.del(`/children/${c.id}`), () => invalidateScores(qc))
   }
 
   return (
@@ -54,7 +63,8 @@ export default function ChildrenAdmin() {
       </div>
 
       {isLoading ? <Loading /> : list.length === 0 ? <Empty /> : (
-        <div className="card overflow-x-auto">
+        <>
+        <div className="card hidden overflow-x-auto md:block">
           <table className="table">
             <thead><tr><th>{t('name')}</th><th>{t('section')}</th>{hasPatrols && <th>{t('patrol')}</th>}<th>{t('phone')}</th><th /></tr></thead>
             <tbody className="stagger">
@@ -68,7 +78,7 @@ export default function ChildrenAdmin() {
                     <div className="row-actions">
                     <button className="btn btn-soft btn-sm" onClick={() => setEditing(c)}>{t('edit')}</button>
                     <button className="btn btn-soft btn-sm" onClick={() => setActive(c, !c.active)}>{c.active ? t('deactivate') : t('reactivate')}</button>
-                    <button className="btn btn-danger btn-sm" onClick={() => remove(c)}>{t('delete')}</button>
+                    {!c.active && <button className="btn btn-danger btn-sm" onClick={() => remove(c)}>{t('delete')}</button>}
                     </div>
                   </td>
                 </tr>
@@ -76,6 +86,38 @@ export default function ChildrenAdmin() {
             </tbody>
           </table>
         </div>
+
+        {/* Phone: one row per scout; tap for Edit / Deactivate / Delete */}
+        <ul className="stagger card list overflow-hidden md:hidden">
+          {list.map((c) => (
+            <li key={c.id}>
+              <button type="button" className={`row min-h-16 w-full text-start ${c.active ? '' : 'opacity-60'}`} onClick={() => setActing(c.id)}>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[16px] font-medium">{c.full_name}</span>
+                  <span className="block truncate text-[13px] text-slate-500">{sectionName.get(c.section_id)}{c.patrol_id && ` · ${patrolName.get(c.patrol_id)}`}</span>
+                </span>
+                {!c.active && <span className="chip bg-slate-100 text-slate-600">{t('inactive')}</span>}
+                <ChevronIcon size={16} className="shrink-0 text-slate-400 rtl:-scale-x-100" />
+              </button>
+            </li>
+          ))}
+        </ul>
+        </>
+      )}
+
+      {acting && (
+        <Modal title={acting.full_name} onClose={() => setActing(null)}>
+          <div className="pb-2">
+            <ul className="list overflow-hidden rounded-[14px] bg-slate-50">
+              <li><button className="row w-full text-start" onClick={() => { setActing(null); setEditing(acting) }}><span className="flex-1">{t('edit')}</span></button></li>
+              <li><Link to={`/children/${acting.id}`} className="row" onClick={() => setActing(null)}><span className="flex-1">{t('childrenTitle')}</span><ChevronIcon size={16} className="text-slate-400 rtl:-scale-x-100" /></Link></li>
+              <li><button className="row w-full text-start" onClick={() => { setActive(acting, !acting.active); setActing(null) }}>
+                <span className={`flex-1 ${acting.active ? 'text-red-600' : ''}`}>{acting.active ? t('deactivate') : t('reactivate')}</span></button></li>
+              {!acting.active && <li><button className="row w-full text-start text-red-600" onClick={() => remove(acting)}><span className="flex-1">{t('deleteScout')}</span></button></li>}
+            </ul>
+            {acting.active && <p className="mt-1.5 px-1 text-[12px] text-slate-500">{t('deleteNeedsInactive')}</p>}
+          </div>
+        </Modal>
       )}
 
       {editing && <ChildModal child={editing} onClose={() => setEditing(null)} onSaved={refresh} />}

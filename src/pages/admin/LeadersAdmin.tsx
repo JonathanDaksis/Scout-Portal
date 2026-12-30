@@ -4,7 +4,9 @@ import { useT } from '../../i18n'
 import { useAuth } from '../../lib/auth'
 import { api } from '../../lib/api'
 import { keys, useProfiles, useSections } from '../../lib/queries'
+import { optimistic } from '../../lib/optimistic'
 import type { Profile } from '../../lib/types'
+import { confirmDialog } from '../../components/confirm'
 import { Field, Loading, Modal, Segmented } from '../../components/ui'
 import { toast, toastError } from '../../components/toast'
 import { ChevronIcon, PlusIcon } from '../../components/icons'
@@ -19,30 +21,33 @@ export default function LeadersAdmin() {
   const [openId, setOpenId] = useState<string | null>(null)
   const [resetting, setResetting] = useState<Profile | null>(null)
 
-  const patch = async (p: Profile, values: Partial<Profile>) => {
-    try {
-      await api.patch(`/profiles/${p.id}`, values)
-      await qc.invalidateQueries({ queryKey: keys.profiles })
-      if ('active' in values) toast(t(values.active ? 'toastLeaderEnabled' : 'toastLeaderDisabled'), values.active ? 'ok' : 'info')
-      else toast(t('toastRoleUpdated'))
-    } catch (err) { toastError(err) }
+  // Every change shows on screen at once; the server is told in the background and the change is undone if it fails.
+  const setProfiles = (fn: (p: Profile) => Profile | null) => (list: Profile[]) => list.flatMap((p) => fn(p) ?? [])
+
+  const patch = (p: Profile, values: Partial<Profile>) => {
+    if ('active' in values) toast(t(values.active ? 'toastLeaderEnabled' : 'toastLeaderDisabled'), values.active ? 'ok' : 'info')
+    else toast(t('toastRoleUpdated'))
+    return optimistic<Profile>(qc, keys.profiles, setProfiles((x) => (x.id === p.id ? { ...x, ...values } : x)),
+      () => api.patch(`/profiles/${p.id}`, values))
   }
 
-  const approve = async (p: Profile) => {
-    try {
-      await api.post(`/profiles/${p.id}/approve`)
-      qc.invalidateQueries({ queryKey: keys.profiles })
-      toast(t('toastApproved', { name: p.full_name }))
-    } catch (err) { toastError(err) }
+  const approve = (p: Profile) => {
+    toast(t('toastApproved', { name: p.full_name }))
+    return optimistic<Profile>(qc, keys.profiles, setProfiles((x) => (x.id === p.id ? { ...x, pending: false, active: true } : x)),
+      () => api.post(`/profiles/${p.id}/approve`))
   }
 
   const reject = async (p: Profile) => {
-    if (!confirm(t('rejectConfirm', { name: p.full_name }))) return
-    try {
-      await api.del(`/profiles/${p.id}`)
-      qc.invalidateQueries({ queryKey: keys.profiles })
-      toast(t('toastRejected'), 'info')
-    } catch (err) { toastError(err) }
+    if (!(await confirmDialog({ title: p.full_name, message: t('rejectConfirm', { name: p.full_name }), confirmLabel: t('reject') }))) return
+    toast(t('toastRejected'), 'info')
+    optimistic<Profile>(qc, keys.profiles, setProfiles((x) => (x.id === p.id ? null : x)), () => api.del(`/profiles/${p.id}`))
+  }
+
+  const remove = async (p: Profile) => {
+    if (!(await confirmDialog({ title: p.full_name, message: t('deleteLeaderConfirm') }))) return
+    setOpenId(null)
+    toast(t('deleted'), 'info')
+    optimistic<Profile>(qc, keys.profiles, setProfiles((x) => (x.id === p.id ? null : x)), () => api.del(`/profiles/${p.id}`))
   }
 
   if (isLoading) return <Loading />
@@ -121,7 +126,12 @@ export default function LeadersAdmin() {
                 )}
                 <li><button className="row w-full text-start" onClick={() => { setOpenId(null); setResetting(open) }}>
                   <span className="flex-1">{t('resetPassword')}</span></button></li>
+                {open.id !== me?.id && !open.active && (
+                  <li><button className="row w-full text-start text-red-600" onClick={() => remove(open)}>
+                    <span className="flex-1">{t('deleteLeader')}</span></button></li>
+                )}
               </ul>
+              {open.id !== me?.id && open.active && <p className="mt-1.5 px-1 text-[12px] text-slate-500">{t('deleteNeedsInactive')}</p>}
             </div>
           </div>
         </Modal>

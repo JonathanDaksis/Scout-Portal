@@ -9,6 +9,7 @@ import App from './App'
 import { LangProvider } from './i18n'
 import { AuthProvider } from './lib/auth'
 import { Toaster } from './components/toast'
+import { ConfirmHost } from './components/confirm'
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { staleTime: 30_000, refetchOnWindowFocus: true, retry: 1 } },
@@ -25,6 +26,7 @@ createRoot(document.getElementById('root')!).render(
         </AuthProvider>
       </QueryClientProvider>
       <Toaster />
+      <ConfirmHost />
     </LangProvider>
   </StrictMode>,
 )
