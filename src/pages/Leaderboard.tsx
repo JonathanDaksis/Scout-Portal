@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { useT } from '../i18n'
 import { useCategories, useDefaultSectionId, useLeaderboard, usePatrols, useRatingAvgs, useSections } from '../lib/queries'
 import { rankRows } from '../lib/scoring'
-import { Empty, Loading, PageHeader, SectionTabs, StarRating } from '../components/ui'
+import { Empty, Hero, HeroSwitch, Loading, StarRating } from '../components/ui'
 import { PastSeasonNotice, SeasonSelect } from '../components/SeasonSelect'
 
 export default function Leaderboard() {
@@ -30,7 +30,10 @@ export default function Leaderboard() {
     return rankRows(list)
   }, [rows, activeSection])
   const q = search.trim().toLowerCase()
-  const visible = q ? ranked.filter((r) => r.full_name.toLowerCase().includes(q)) : ranked
+  const filtered = q ? ranked.filter((r) => r.full_name.toLowerCase().includes(q)) : ranked
+  // The podium shows the top 3, so the list below starts at 4th place (unless searching).
+  const podium = ranked.slice(0, 3)
+  const visible = !q && ranked.length > 3 ? ranked.slice(3) : filtered
 
   const medal = (rank: number) => rank <= 3
     ? <span className={`inline-flex size-7 items-center justify-center rounded-full text-xs font-bold text-on-accent ${rank === 1 ? 'bg-amber-400' : rank === 2 ? 'bg-slate-400' : 'bg-orange-400'}`}>{rank}</span>
@@ -38,14 +41,28 @@ export default function Leaderboard() {
 
   return (
     <>
-      <PageHeader title={t('leaderboardTitle')}>
-        <SeasonSelect value={seasonId} onChange={setSeasonId} />
-      </PageHeader>
-      <PastSeasonNotice seasonId={seasonId} />
+      <Hero title={t('leaderboardTitle')}
+        switcher={sections && <HeroSwitch sections={sections} value={activeSection} onChange={setSectionId} />}>
+        {podium.length > 0 && (
+          <ol className="mx-auto mt-6 grid max-w-md grid-cols-3 items-end gap-2 sm:gap-4" aria-label={t('leaderboardTitle')}>
+            {[podium[1], podium[0], podium[2]].map((r, i) => r ? (
+              <li key={r.child_id} className="min-w-0">
+                <Link to={`/children/${r.child_id}`} className="pressable block text-center">
+                  <span className={`mx-auto flex size-11 items-center justify-center rounded-full text-[17px] font-bold text-[#3d1115] ${r.rank === 1 ? 'bg-[#fbbf24]' : r.rank === 2 ? 'bg-[#e2e8f0]' : 'bg-[#fb923c]'}`}>{r.rank}</span>
+                  <span className="mt-2 line-clamp-2 break-words text-[13px] leading-tight font-semibold">{r.full_name.split(/\s+/).slice(0, 2).join(' ')}</span>
+                  <span className="block text-[22px] leading-tight font-bold tabular-nums" dir="ltr">{r.total}</span>
+                </Link>
+                <span aria-hidden className={`mt-2 block rounded-t-xl bg-[#ffffff26] ${i === 1 ? 'h-14' : i === 0 ? 'h-9' : 'h-6'}`} />
+              </li>
+            ) : <li key={i} aria-hidden />)}
+          </ol>
+        )}
+      </Hero>
       <div className="mb-4 flex flex-wrap items-center gap-3">
-        {sections && <SectionTabs sections={sections} value={activeSection} onChange={setSectionId} />}
-        <input type="search" className="input order-first basis-full sm:order-none sm:basis-auto sm:max-w-xs" placeholder={t('search')} value={search} onChange={(e) => setSearch(e.target.value)} />
+        <SeasonSelect value={seasonId} onChange={setSeasonId} />
+        <input type="search" className="input min-w-0 flex-1 sm:max-w-xs sm:flex-none" placeholder={t('search')} value={search} onChange={(e) => setSearch(e.target.value)} />
       </div>
+      <PastSeasonNotice seasonId={seasonId} />
 
       {isLoading || !seasonId ? <Loading /> : visible.length === 0 ? <Empty /> : (
         <div className="card overflow-x-auto">

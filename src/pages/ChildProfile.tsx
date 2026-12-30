@@ -1,24 +1,24 @@
 import { confirmDialog } from '../components/confirm'
-import { useState, type FormEvent } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useMemo, useState, type FormEvent } from 'react'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { useT } from '../i18n'
 import type { DictKey } from '../i18n/en'
 import { useAuth } from '../lib/auth'
 import { api } from '../lib/api'
 import {
-  invalidateScores, keys, useAttendance, useCategories, useChildEntries, useChildren, usePatrols, useProfileNames,
-  useRatingAvgs, useSeasons, useSections, type EntryWithRefs,
+  invalidateScores, keys, useAttendance, useChildEntries, useChildren, useEvaluations, useMeetings, usePatrols,
+  useProfileNames, useSeasons, useSections, type EntryWithRefs,
 } from '../lib/queries'
-import { attendancePct, formatPoints, sumPoints } from '../lib/scoring'
-import type { EntryKind } from '../lib/types'
-import { Empty, Field, Loading, Modal, PointsBadge, StarRating } from '../components/ui'
+import { attendancePct, bestOf, formatPoints, sumPoints } from '../lib/scoring'
+import { EVAL_COUNTED, EVAL_MAX_DEFAULT, EVAL_ROUNDS, type Evaluation } from '../lib/types'
+import { Empty, Field, HERO_BTN, Hero, Loading, Modal, PointsBadge, StarRating } from '../components/ui'
 import { PointsInput } from '../components/PointsInput'
 import { PastSeasonNotice, SeasonSelect } from '../components/SeasonSelect'
 import { toast, toastError } from '../components/toast'
-import { BackIcon, PlusIcon, StarIcon } from '../components/icons'
-import { Avatar } from './Children'
+import { BackIcon, ChevronIcon, PlusIcon } from '../components/icons'
 import { ChildModal } from './admin/ChildrenAdmin'
+import { today } from './Meetings'
 import { ageFrom } from '../lib/grades'
 import type { Child } from '../lib/types'
 
@@ -27,6 +27,7 @@ function ScoutInfo({ child }: { child: Child }) {
   const { t, fmtDate } = useT()
   const age = ageFrom(child.birthdate)
   const rows: [DictKey, React.ReactNode][] = [
+    ['nameArabic', child.full_name_ar ? <span dir="rtl" lang="ar">{child.full_name_ar}</span> : null],
     ['gender', child.gender ? t(child.gender) : null],
     ['birthdate', child.birthdate ? <>{fmtDate(child.birthdate)}{age !== null && <span className="text-slate-500"> · {t('yearsOld', { n: age })}</span>}</> : null],
     ['grade', child.grade],
@@ -39,41 +40,26 @@ function ScoutInfo({ child }: { child: Child }) {
     ['confessionFather', child.confession_father],
   ]
   const filled = rows.filter(([, v]) => v)
-  if (!filled.length) return null
+  if (!filled.length) return <p className="text-sm text-slate-500">—</p>
   return (
-    <section className="card mb-5 p-4">
-      <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-slate-500">{t('scoutInfo')}</h2>
-      <dl className="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">
-        {filled.map(([label, value]) => (
-          <div key={label} className="min-w-0">
-            <dt className="text-xs text-slate-500">{t(label)}</dt>
-            <dd className="text-sm font-medium text-slate-800">{value}</dd>
-          </div>
-        ))}
-      </dl>
-    </section>
+    <dl className="card list overflow-hidden">
+      {filled.map(([label, value]) => (
+        <div key={label} className="flex min-h-12 items-center justify-between gap-4 px-4 py-2.5">
+          <dt className="shrink-0 text-[14px] text-slate-500">{t(label)}</dt>
+          <dd className="min-w-0 text-end text-[15px] font-medium text-slate-900">{value}</dd>
+        </div>
+      ))}
+    </dl>
   )
-}
-
-const kindLabel: Record<EntryKind, DictKey> = {
-  parameter: 'kindParameter',
-  meeting_parameter: 'kindMeetingParameter',
-  manual: 'kindManual',
-  rating: 'kindRating',
-}
-const kindColor: Record<EntryKind, string> = {
-  parameter: 'bg-sky-50 text-sky-700',
-  meeting_parameter: 'bg-violet-50 text-violet-700',
-  manual: 'bg-slate-100 text-slate-700',
-  rating: 'bg-amber-50 text-amber-700',
 }
 
 export default function ChildProfile() {
   const { id = '' } = useParams()
-  const { t, pick, fmtDate } = useT()
+  const { t, pick, fmtDate, lang } = useT()
+  const locale = lang === 'ar' ? 'ar-LB' : 'en-GB'
   const { profile, isAdmin } = useAuth()
   const [seasonId, setSeasonId] = useState<string>()
-  const [modal, setModal] = useState<'points' | 'rate' | null>(null)
+  const [modal, setModal] = useState<'points' | 'info' | 'evals' | null>(null)
   const [editing, setEditing] = useState<EntryWithRefs | null>(null)
   const [editingInfo, setEditingInfo] = useState(false)
   const navigate = useNavigate()
@@ -82,13 +68,26 @@ export default function ChildProfile() {
   const { data: sections } = useSections()
   const { data: patrols } = usePatrols()
   const { data: seasons } = useSeasons()
-  const { data: categories } = useCategories()
   const names = useProfileNames()
   const child = children?.find((c) => c.id === id)
   const { data: entries } = useChildEntries(id, seasonId)
-  const { data: avgs } = useRatingAvgs(seasonId)
+  const { data: meetings } = useMeetings(seasonId)
+  const { data: seasonEvals } = useEvaluations(seasonId)
+  const myEvals = (seasonEvals ?? []).filter((e) => e.child_id === id)
+  const evalPoints = bestOf(myEvals.map((e) => e.score), EVAL_COUNTED)
   const { data: attendance } = useAttendance(seasonId, child?.section_id ?? null, null, null)
   const qc = useQueryClient()
+
+  // Every meeting of the scout's group so far this season, with what they earned in it (nothing ticked = 0).
+  const history = useMemo(() => {
+    const byMeeting = new Map<string, EntryWithRefs[]>()
+    for (const e of entries ?? []) if (e.meeting_id) byMeeting.set(e.meeting_id, [...(byMeeting.get(e.meeting_id) ?? []), e])
+    const todayIso = today()
+    return (meetings ?? [])
+      .filter((m) => m.section_id === child?.section_id && (m.date <= todayIso || byMeeting.has(m.id)))
+      .map((m) => ({ meeting: m, items: byMeeting.get(m.id) ?? [] }))
+  }, [entries, meetings, child?.section_id])
+  const other = (entries ?? []).filter((e) => !e.meeting_id)
 
   if (isLoading) return <Loading />
   if (!child) return <Empty text={t('childNotFound')} />
@@ -96,8 +95,9 @@ export default function ChildProfile() {
   const isCurrent = seasons?.find((s) => s.id === seasonId)?.is_current ?? false
   const att = attendance?.find((a) => a.child_id === id)
   const pct = att ? attendancePct(att.held, att.attended) : null
-  const myAvgs = (avgs ?? []).filter((a) => a.child_id === id)
   const canEdit = (createdBy: string) => isAdmin || createdBy === profile?.id
+  const age = ageFrom(child.birthdate)
+  const total = sumPoints(entries ?? []) + evalPoints
 
   const remove = async (entry: EntryWithRefs) => {
     if (!(await confirmDialog({ title: t('delete'), message: t('confirmDelete') }))) return
@@ -108,122 +108,180 @@ export default function ChildProfile() {
     } catch (err) { toastError(err) }
   }
 
-  const describe = (e: EntryWithRefs) => {
-    const meeting = e.meeting ? `${fmtDate(e.meeting.date)}${e.meeting.title ? ` · ${e.meeting.title}` : ''}` : ''
-    switch (e.kind) {
-      case 'parameter': return [pick(e.parameter), meeting]
-      case 'meeting_parameter': return [e.meeting_parameter?.name ?? '', meeting]
-      case 'manual': return [e.reason ?? '', '']
-      case 'rating': return [pick(e.category), e.reason ?? '']
-    }
-  }
+  const itemName = (e: EntryWithRefs) =>
+    e.kind === 'parameter' ? pick(e.parameter) : e.kind === 'meeting_parameter' ? e.meeting_parameter?.name ?? '' : e.kind === 'rating' ? pick(e.category) : e.reason ?? ''
 
   return (
     <>
-      <div className="mb-5">
-        <button onClick={() => (window.history.length > 1 ? navigate(-1) : navigate('/children'))}
-          className="pressable -ms-1 inline-flex items-center gap-0.5 text-sm font-medium text-brand-700">
-          <BackIcon size={18} className="rtl:-scale-x-100" />{t('childrenTitle')}
-        </button>
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-4">
-            <Avatar child={child} size="lg" />
-            <div>
-              <h1 className="text-[26px] font-bold leading-tight tracking-tight">{child.full_name}</h1>
-              {child.full_name_ar && <p className="text-slate-500" dir="rtl" lang="ar">{child.full_name_ar}</p>}
-              <p className="mt-1 flex flex-wrap gap-1.5">
-                <span className="rounded-full bg-brand-50 px-2.5 py-0.5 text-xs font-medium text-brand-700">
-                  {pick(sections?.find((s) => s.id === child.section_id))}
-                </span>
-                {child.patrol_id && (
-                  <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-700">
-                    {patrols?.find((p) => p.id === child.patrol_id)?.name}
-                  </span>
-                )}
-                {!child.active && <span className="rounded-full bg-red-50 px-2.5 py-0.5 text-xs font-medium text-red-700">{t('inactive')}</span>}
-              </p>
-            </div>
+      <button onClick={() => (window.history.length > 1 ? navigate(-1) : navigate('/children'))}
+        className="pressable -ms-1 mb-2 inline-flex min-h-9 items-center gap-0.5 text-[17px] text-brand-700">
+        <BackIcon size={20} className="rtl:-scale-x-100" />{t('childrenTitle')}
+      </button>
+
+      {/* Main info: small, the rest is one tap away */}
+      <Hero compact title={child.full_name}
+        action={<button className={HERO_BTN} onClick={() => setModal('info')}>{t('fullInfo')}</button>}>
+        <p className="mt-2 flex flex-wrap items-center gap-2 text-[13px] text-[#ffffffbf]">
+          <span className="rounded-full bg-[#ffffff26] px-2.5 py-0.5 font-semibold text-[#fff]">{pick(sections?.find((s) => s.id === child.section_id))}</span>
+          {child.patrol_id && <span>{patrols?.find((p) => p.id === child.patrol_id)?.name}</span>}
+          {age !== null && <span>{t('yearsOld', { n: age })}</span>}
+          {!child.active && <span className="rounded-full bg-[#f05252] px-2.5 py-0.5 font-semibold text-[#fff]">{t('inactive')}</span>}
+        </p>
+        <dl className="mt-5 grid grid-cols-3 divide-x divide-[#ffffff1f] overflow-hidden rounded-2xl bg-[#ffffff12] rtl:divide-x-reverse">
+          <div className="px-2 py-3 text-center">
+            <dd className="text-[24px] leading-none font-bold tabular-nums" dir="ltr">{total}</dd>
+            <dt className="mt-1.5 text-[12px] text-[#ffffffbf]">{t('total')}</dt>
           </div>
-          <div className="flex items-center gap-2">
-            {isAdmin && <button className="btn btn-outline" onClick={() => setEditingInfo(true)}>{t('editInfo')}</button>}
-            <SeasonSelect value={seasonId} onChange={setSeasonId} />
+          <div className="px-2 py-3 text-center">
+            <dd className="text-[24px] leading-none font-bold tabular-nums">{pct === null ? '—' : `${pct}%`}</dd>
+            <dt className="mt-1.5 text-[12px] text-[#ffffffbf]">{t('attendance')}</dt>
           </div>
-        </div>
+          <button type="button" onClick={() => setModal('evals')} className="pressable px-2 py-3 text-center transition-colors hover:bg-[#ffffff12]">
+            <dd className="text-[24px] leading-none font-bold tabular-nums" dir="ltr">{evalPoints}</dd>
+            <dt className="mt-1.5 inline-flex items-center gap-0.5 text-[12px] text-[#fff]">
+              {t('navEvaluations')}<ChevronIcon size={12} className="rtl:-scale-x-100" />
+            </dt>
+          </button>
+        </dl>
+      </Hero>
+
+      {/* Lined up under the card's right edge (Full info) */}
+      <div className="-mt-2 mb-5 flex flex-wrap items-center gap-2">
+        <SeasonSelect value={seasonId} onChange={setSeasonId} />
+        {isCurrent && <button className="btn btn-primary btn-sm ms-auto px-3" onClick={() => setModal('points')}><PlusIcon size={14} />{t('addPoints')}</button>}
       </div>
       <PastSeasonNotice seasonId={seasonId} />
 
-      <ScoutInfo child={child} />
+      {/* Meeting by meeting: what they got and who entered it */}
+      <section className="mb-6">
+        <h2 className="group-title">{t('meetingHistory')}</h2>
+        {!entries || !meetings ? <Loading rows={3} /> : history.length === 0 ? <Empty /> : (
+          <ul className="stagger card list overflow-hidden">
+            {history.map(({ meeting: m, items }) => {
+              const d = new Date(m.date + 'T00:00')
+              const pts = sumPoints(items)
+              const by = [...new Set(items.map((e) => names.get(e.created_by)).filter(Boolean))]
+              return (
+                <li key={m.id}>
+                  <Link to={`/meetings/${m.id}`} className="row items-start py-3">
+                    <span className="flex size-11 shrink-0 flex-col items-center justify-center rounded-xl bg-brand-600/10 text-brand-700" aria-hidden>
+                      <span className="text-[17px] leading-none font-bold tabular-nums">{d.getDate()}</span>
+                      <span className="mt-0.5 text-[10px] leading-none font-semibold uppercase">{d.toLocaleDateString(locale, { month: 'short' })}</span>
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-baseline justify-between gap-3">
+                        <span className="truncate text-[16px] font-semibold">{m.title || d.toLocaleDateString(locale, { weekday: 'long' })}</span>
+                        <span className={`shrink-0 text-[17px] font-bold tabular-nums ${pts > 0 ? 'text-emerald-700' : pts < 0 ? 'text-red-600' : 'text-slate-400'}`} dir="ltr">{formatPoints(pts)}</span>
+                      </span>
+                      {items.length === 0 ? (
+                        <span className="mt-1 block text-[13px] text-slate-500">{t('notTicked')}</span>
+                      ) : (
+                        <span className="mt-1.5 flex flex-wrap gap-1.5">
+                          {items.map((e) => (
+                            <span key={e.id} className={`rounded-md px-2 py-0.5 text-[12px] font-medium ${e.points < 0 ? 'bg-red-50 text-red-700' : 'bg-slate-100 text-slate-700'}`}>
+                              {itemName(e)} <span dir="ltr" className="tabular-nums">{formatPoints(e.points)}</span>
+                            </span>
+                          ))}
+                        </span>
+                      )}
+                      {by.length > 0 && <span className="mt-1.5 block text-[12px] text-slate-500">{t('enteredBy', { name: by.join(', ') })}</span>}
+                    </span>
+                    <ChevronIcon size={16} className="mt-1 shrink-0 text-slate-400 rtl:-scale-x-100" />
+                  </Link>
+                </li>
+              )
+            })}
+          </ul>
+        )}
+      </section>
 
-      <div className="stagger mb-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <div className="card p-4">
-          <p className="text-sm text-slate-500">{t('total')}</p>
-          <p className="text-3xl font-bold tabular-nums text-brand-700" dir="ltr">{sumPoints(entries ?? [])}</p>
-        </div>
-        <div className="card p-4">
-          <p className="text-sm text-slate-500">{t('attendance')}</p>
-          <p className="text-3xl font-bold tabular-nums">{pct === null ? '—' : `${pct}%`}</p>
-          {att && <p className="text-xs text-slate-500" dir="ltr">{att.attended} / {att.held}</p>}
-        </div>
-        <div className="card space-y-1.5 p-4">
-          <p className="text-sm text-slate-500">{t('ratingAverages')}</p>
-          {(categories ?? []).filter((c) => c.active).map((c) => {
-            const a = myAvgs.find((x) => x.category_id === c.id)
-            return (
-              <div key={c.id} className="flex items-center justify-between gap-2 text-sm">
-                <span>{pick(c)}</span>
-                {a ? <span className="flex items-center gap-1.5"><StarRating value={a.avg_stars} size="sm" /><span className="text-xs text-slate-500">({a.ratings_count})</span></span> : <span className="text-slate-300">—</span>}
-              </div>
-            )
-          })}
-        </div>
-      </div>
-
-      {isCurrent && (
-        <div className="mb-6 flex gap-2">
-          <button className="btn btn-primary flex-1 sm:flex-none" onClick={() => setModal('points')}><PlusIcon size={16} />{t('addPoints')}</button>
-          <button className="btn btn-outline flex-1 sm:flex-none" onClick={() => setModal('rate')}><StarIcon size={16} className="text-amber-400" filled />{t('rate')}</button>
-        </div>
-      )}
-
-      <h2 className="mb-3 text-lg font-semibold">{t('history')}</h2>
-      {!entries ? <Loading /> : entries.length === 0 ? <Empty /> : (
-        <ul className="stagger card divide-y divide-black/[0.05]">
-          {entries.map((e) => {
-            const [main, sub] = describe(e)
-            return (
-              <li key={e.id} className="flex items-start gap-3 p-3.5">
+      {/* Points given outside meetings (and older star ratings) */}
+      {other.length > 0 && (
+        <section className="mb-6">
+          <h2 className="group-title">{t('otherPoints')}</h2>
+          <ul className="stagger card list overflow-hidden">
+            {other.map((e) => (
+              <li key={e.id} className="row items-start py-3">
                 <PointsBadge points={e.points} />
                 <div className="min-w-0 flex-1">
-                  <p className="flex flex-wrap items-center gap-2">
-                    <span className={`rounded px-1.5 py-0.5 text-xs font-medium ${kindColor[e.kind]}`}>{t(kindLabel[e.kind])}</span>
-                    <span className="font-medium">{main}</span>
+                  <p className="flex flex-wrap items-center gap-2 text-[15px] font-medium">
+                    {itemName(e)}
                     {e.kind === 'rating' && e.stars && <StarRating value={e.stars} size="sm" />}
                   </p>
-                  {sub && <p className="text-sm text-slate-600">{sub}</p>}
-                  <p className="mt-0.5 text-xs text-slate-400">{names.get(e.created_by)} · {fmtDate(e.created_at)}</p>
+                  {e.kind === 'rating' && e.reason && <p className="text-[13px] text-slate-600">{e.reason}</p>}
+                  <p className="mt-0.5 text-[12px] text-slate-500">{t('enteredBy', { name: names.get(e.created_by) ?? '—' })} · {fmtDate(e.created_at)}</p>
                 </div>
                 {canEdit(e.created_by) && (
                   <div className="row-actions shrink-0">
-                    {(e.kind === 'manual' || e.kind === 'rating') && (
-                      <button className="btn btn-soft btn-sm" onClick={() => setEditing(e)}>{t('edit')}</button>
-                    )}
+                    {e.kind === 'manual' && <button className="btn btn-soft btn-sm" onClick={() => setEditing(e)}>{t('edit')}</button>}
                     <button className="btn btn-danger btn-sm" onClick={() => remove(e)}>{t('delete')}</button>
                   </div>
                 )}
               </li>
-            )
-          })}
-        </ul>
+            ))}
+          </ul>
+        </section>
       )}
 
+      {modal === 'info' && (
+        <Modal title={t('scoutInfo')} onClose={() => setModal(null)}>
+          <div className="space-y-4">
+            <ScoutInfo child={child} />
+            {isAdmin && <button className="btn btn-outline w-full" onClick={() => { setModal(null); setEditingInfo(true) }}>{t('editInfo')}</button>}
+          </div>
+        </Modal>
+      )}
+      {modal === 'evals' && (
+        <EvaluationsSheet evals={myEvals} max={seasons?.find((x) => x.id === seasonId)?.eval_max ?? EVAL_MAX_DEFAULT}
+          names={names} onClose={() => setModal(null)} />
+      )}
       {modal === 'points' && <AddPointsModal childId={id} onClose={() => setModal(null)} />}
-      {modal === 'rate' && <RateModal childId={id} onClose={() => setModal(null)} />}
       {editing && <EditEntryModal entry={editing} onClose={() => setEditing(null)} />}
       {editingInfo && (
         <ChildModal child={child} onClose={() => setEditingInfo(false)}
           onSaved={() => qc.invalidateQueries({ queryKey: keys.children })} />
       )}
     </>
+  )
+}
+
+/** The 3 evaluations of the semester: score, whether it counts (best 2), who entered it and when. */
+function EvaluationsSheet({ evals, max, names, onClose }: {
+  evals: Evaluation[]; max: number; names: Map<string, string>; onClose: () => void
+}) {
+  const { t, fmtDate } = useT()
+  // The best EVAL_COUNTED scores count; on a tie the earlier evaluation wins.
+  const counted = new Set([...evals].sort((a, b) => b.score - a.score || a.round - b.round).slice(0, EVAL_COUNTED).map((e) => e.round))
+  return (
+    <Modal title={t('navEvaluations')} onClose={onClose}>
+      <p className="mb-3 text-[14px] text-slate-500">{t('evalBestTwoHint', { max })}</p>
+      <ul className="card list overflow-hidden">
+        {Array.from({ length: EVAL_ROUNDS }, (_, i) => i + 1).map((round) => {
+          const e = evals.find((x) => x.round === round)
+          return (
+            <li key={round} className="row min-h-16">
+              <div className="min-w-0 flex-1">
+                <p className="flex items-center gap-2 text-[16px] font-medium">
+                  {t('evaluationRound', { n: round })}
+                  {e && counted.has(round) && <span className="chip bg-emerald-50 text-emerald-700">{t('evalCounts')}</span>}
+                </p>
+                <p className="text-[12px] text-slate-500">
+                  {e ? `${t('enteredBy', { name: names.get(e.created_by) ?? '—' })}${e.updated_at ? ` · ${fmtDate(e.updated_at)}` : ''}` : t('evalNotScored')}
+                </p>
+              </div>
+              <span className="shrink-0 tabular-nums" dir="ltr">
+                <span className={`text-[18px] font-bold ${e ? (counted.has(round) ? 'text-slate-900' : 'text-slate-400 line-through decoration-1') : 'text-slate-300'}`}>{e ? e.score : '—'}</span>
+                <span className="ms-1 text-[13px] text-slate-500">/ {max}</span>
+              </span>
+            </li>
+          )
+        })}
+      </ul>
+      <div className="mt-4 flex items-baseline justify-between px-1">
+        <span className="text-[15px] font-medium">{t('evalCounts')}</span>
+        <span className="text-[22px] font-bold tabular-nums text-brand-700" dir="ltr">{bestOf(evals.map((e) => e.score), EVAL_COUNTED)}</span>
+      </div>
+    </Modal>
   )
 }
 
@@ -256,53 +314,6 @@ function AddPointsModal({ childId, onClose }: { childId: string; onClose: () => 
         </Field>
         <Field label={t('reason')}>
           <input className="input" value={reason} onChange={(e) => setReason(e.target.value)} required autoFocus />
-        </Field>
-        <button className="btn btn-primary w-full" disabled={busy}>{t('save')}</button>
-      </form>
-    </Modal>
-  )
-}
-
-function RateModal({ childId, onClose }: { childId: string; onClose: () => void }) {
-  const { t, pick } = useT()
-  const qc = useQueryClient()
-  const { data: categories } = useCategories()
-  const [stars, setStars] = useState<Record<string, number>>({})
-  const [note, setNote] = useState('')
-  const [busy, setBusy] = useState(false)
-  const active = (categories ?? []).filter((c) => c.active)
-  const childName = useChildren().data?.find((c) => c.id === childId)?.full_name ?? ''
-
-  const submit = async (e: FormEvent) => {
-    e.preventDefault()
-    const rows = Object.entries(stars).filter(([, s]) => s > 0).map(([category_id, s]) => ({
-      child_id: childId, kind: 'rating' as const, category_id, stars: s, reason: note.trim() || null,
-    }))
-    if (!rows.length) return toast(t('pickAtLeastOne'), 'warning')
-    setBusy(true)
-    try {
-      await api.post('/entries', rows)
-      invalidateScores(qc)
-      toast(t('toastRatingSaved', { name: childName }))
-      onClose()
-    } catch (err) { toastError(err) } finally { setBusy(false) }
-  }
-
-  return (
-    <Modal title={t('rate')} onClose={onClose}>
-      <form onSubmit={submit} className="space-y-4">
-        <p className="text-sm text-slate-500">{t('rateHint')}</p>
-        {active.map((c) => (
-          <div key={c.id} className="flex items-center justify-between gap-3">
-            <div>
-              <p className="font-medium">{pick(c)}</p>
-              <p className="text-xs text-slate-500" dir="ltr">★ × {c.points_per_star}{stars[c.id] ? ` = +${stars[c.id] * c.points_per_star}` : ''}</p>
-            </div>
-            <StarRating value={stars[c.id] ?? 0} onChange={(v) => setStars({ ...stars, [c.id]: v })} />
-          </div>
-        ))}
-        <Field label={t('note')}>
-          <input className="input" value={note} onChange={(e) => setNote(e.target.value)} />
         </Field>
         <button className="btn btn-primary w-full" disabled={busy}>{t('save')}</button>
       </form>

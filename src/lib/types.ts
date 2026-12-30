@@ -65,6 +65,23 @@ export interface Season {
   started_at: string
   ended_at: string | null
   is_current: boolean
+  /** Points one evaluation is out of (EVAL_MAX_DEFAULT until the admin sets it). */
+  eval_max?: number
+}
+
+/** Each semester has 3 evaluations; a scout's best 2 scores count towards their total. */
+export const EVAL_ROUNDS = 3
+export const EVAL_COUNTED = 2
+export const EVAL_MAX_DEFAULT = 20
+
+export interface Evaluation {
+  id: string
+  season_id: string
+  child_id: string
+  round: number          // 1–3
+  score: number
+  created_by: string
+  updated_at: string
 }
 
 export interface Parameter {
@@ -131,7 +148,10 @@ export interface LeaderboardRow {
   patrol_id: string | null
   active: boolean
   season_id: string
+  /** Everything: meeting points, manual points, ratings and the best evaluations. */
   total: number
+  /** The part of the total that comes from evaluations (best 2 of 3). */
+  evaluation: number
 }
 
 export interface RatingAvg {

@@ -25,6 +25,11 @@ export function rankRows<T extends { total: number; full_name: string }>(rows: T
   })
 }
 
+/** Sum of the best `count` scores (the best 2 of 3 evaluations count). */
+export function bestOf(scores: number[], count = 2): number {
+  return [...scores].sort((a, b) => b - a).slice(0, count).reduce((s, x) => s + x, 0)
+}
+
 export function formatPoints(points: number): string {
   return points > 0 ? `+${points}` : String(points)
 }

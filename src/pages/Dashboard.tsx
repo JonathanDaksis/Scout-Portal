@@ -7,7 +7,7 @@ import {
 } from '../lib/queries'
 import { attendancePct } from '../lib/scoring'
 import type { Child } from '../lib/types'
-import { Loading } from '../components/ui'
+import { HERO_BG, Loading } from '../components/ui'
 import { CakeIcon, CheckIcon, ChevronIcon, PlusIcon } from '../components/icons'
 import { Avatar } from './Children'
 import { NewMeetingModal, today } from './Meetings'
@@ -114,13 +114,13 @@ export default function Dashboard() {
   return (
     <>
       {/* Hero: greeting, today's meeting and the group's numbers in one coloured block */}
-      <section className="relative mb-6 overflow-hidden rounded-[28px] p-5 text-[#fff] sm:p-7"
-        style={{ background: 'radial-gradient(120% 90% at 100% 0%, #a3434a 0%, rgba(163,67,74,0) 55%), linear-gradient(145deg, #7a2a30 0%, #3d1115 100%)' }}>
+      <section className="relative mb-6 overflow-hidden rounded-[28px] p-5 text-[#fff] shadow-[inset_0_0_0_1px_#ffffff1f,0_12px_40px_-12px_rgb(5_10_30/0.5)] sm:p-7"
+        style={{ background: HERO_BG }}>
         {sections && sections.length > 1 && (
           <div role="tablist" aria-label={t('section')} className="mb-5 inline-flex rounded-full bg-[#ffffff26] p-1">
             {sections.map((sec) => (
               <button key={sec.id} role="tab" aria-selected={sec.id === groupId} onClick={() => setPicked(sec.id)}
-                className={`pressable min-h-8 rounded-full px-4 text-[14px] font-semibold transition-colors duration-200 ${sec.id === groupId ? 'bg-[#fff] text-[#5a1a1f]' : 'text-[#ffffffd9]'}`}>
+                className={`pressable min-h-8 rounded-full px-4 text-[14px] font-semibold transition-colors duration-200 ${sec.id === groupId ? 'bg-[#fff] text-[#4a1419]' : 'text-[#ffffffd9]'}`}>
                 {pick(sec)}
               </button>
             ))}
@@ -130,14 +130,14 @@ export default function Dashboard() {
         <h1 className="text-[32px] leading-[1.08] font-bold tracking-[-0.03em] sm:text-[40px]">{greeting}</h1>
         <p className="mt-1 text-[15px] text-[#ffffffbf]">{now.toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long' })} · {season.name}</p>
 
-        <div className="mt-5 rounded-[20px] bg-black/20 p-4 backdrop-blur-sm">
+        <div className="mt-5 rounded-[20px] bg-[#ffffff14] p-4 shadow-[inset_0_0_0_1px_#ffffff14]">
           {todays.length === 0 ? (
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="min-w-0">
                 <p className="text-[18px] font-semibold tracking-tight">{t('noMeetingToday')}</p>
                 <p className="text-[14px] text-[#ffffffbf]">{t('noMeetingTodayHint')}</p>
               </div>
-              <button className="pressable inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-[#fff] px-5 text-[15px] font-semibold text-[#5a1a1f]" onClick={() => setCreating(true)}>
+              <button className="pressable inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-[#fff] px-5 text-[15px] font-semibold text-[#4a1419]" onClick={() => setCreating(true)}>
                 <PlusIcon size={18} />{t('startMeeting')}
               </button>
             </div>
@@ -149,7 +149,7 @@ export default function Dashboard() {
                     <p className="text-[13px] text-[#ffffffbf]">{t('today')}</p>
                     <p className="truncate text-[18px] font-semibold tracking-tight">{groupName}{m.title && ` · ${m.title}`}</p>
                   </div>
-                  <Link to={`/meetings/${m.id}`} className="pressable inline-flex min-h-11 shrink-0 items-center gap-1 rounded-xl bg-[#fff] px-4 text-[15px] font-semibold text-[#5a1a1f]">
+                  <Link to={`/meetings/${m.id}`} className="pressable inline-flex min-h-11 shrink-0 items-center gap-1 rounded-xl bg-[#fff] px-4 text-[15px] font-semibold text-[#4a1419]">
                     {t('openSheet')}<ChevronIcon size={16} className="rtl:-scale-x-100" />
                   </Link>
                 </div>

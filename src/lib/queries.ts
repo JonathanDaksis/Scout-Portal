@@ -2,7 +2,7 @@ import { useQuery, type QueryClient } from '@tanstack/react-query'
 import { useAuth } from './auth'
 import { api, qs } from './api'
 import type {
-  AttendanceRow, Child, LeaderboardRow, Meeting, MeetingParameter, Parameter, Patrol, Profile,
+  AttendanceRow, Child, Evaluation, LeaderboardRow, Meeting, MeetingParameter, Parameter, Patrol, Profile,
   RatingAvg, RatingCategory, ScoreEntry, Season, Section,
 } from './types'
 
@@ -20,6 +20,7 @@ export const keys = {
   leaderboard: ['leaderboard'],
   ratingAvgs: ['ratingAvgs'],
   attendance: ['attendance'],
+  evaluations: ['evaluations'],
 } as const
 
 /** Call after any change to score entries so totals everywhere refresh. */
@@ -105,6 +106,12 @@ export const useRatingAvgs = (seasonId: string | undefined) => useQuery({
   queryKey: [...keys.ratingAvgs, seasonId],
   enabled: Boolean(seasonId),
   queryFn: () => api.get<RatingAvg[]>(`/rating-avgs${qs({ season: seasonId })}`),
+})
+
+export const useEvaluations = (seasonId: string | undefined) => useQuery({
+  queryKey: [...keys.evaluations, seasonId],
+  enabled: Boolean(seasonId),
+  queryFn: () => api.get<Evaluation[]>(`/evaluations${qs({ season: seasonId })}`),
 })
 
 export const useAttendance = (

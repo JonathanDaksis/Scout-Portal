@@ -4,7 +4,7 @@ import { useT } from '../i18n'
 import { useAuth } from '../lib/auth'
 import { api } from '../lib/api'
 import { keys } from '../lib/queries'
-import { Field, PageHeader, Segmented } from '../components/ui'
+import { Field, Hero, Segmented } from '../components/ui'
 import { toast, toastError } from '../components/toast'
 import type { Lang } from '../lib/types'
 
@@ -46,9 +46,12 @@ export default function Account() {
 
   return (
     <div className="max-w-md">
-      <PageHeader title={t('accountTitle')} />
+      <Hero title={profile?.nickname?.trim() || profile?.full_name?.trim().split(/\s+/)[0] || t('accountTitle')}
+        subtitle={<span dir="ltr">{profile?.email}</span>}
+        action={profile?.is_admin ? <span className="rounded-full bg-[#ffffff26] px-3 py-1 text-[13px] font-semibold">{t('adminTitle')}</span> : undefined}>
+        <p className="mt-4 text-[13px] text-[#ffffffbf]">{t('accountTitle')}</p>
+      </Hero>
       <form onSubmit={saveProfile} className="card mb-6 space-y-4 p-5">
-        <p className="text-sm text-slate-500" dir="ltr">{profile?.email}</p>
         <Field label={t('fullName')}>
           <input className="input" value={name} onChange={(e) => setName(e.target.value)} required />
         </Field>

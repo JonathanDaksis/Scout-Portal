@@ -11,7 +11,7 @@ import {
 } from './scores.js'
 import { mailConfigured, sendMail } from './mail.js'
 import { randomInt } from 'node:crypto'
-import { CHILD_INFO_FIELDS } from '../src/lib/types.js'
+import { CHILD_INFO_FIELDS, EVAL_MAX_DEFAULT, EVAL_ROUNDS } from '../src/lib/types.js'
 import { gradeLevel } from '../src/lib/grades.js'
 
 const app = new Hono<Env>().basePath('/api')
@@ -286,12 +286,13 @@ app.patch('/children/:id', requireAdmin, async (c) => {
 })
 
 app.delete('/children/:id', requireAdmin, async (c) => {
-  const { children } = await collections()
+  const { children, evaluations } = await collections()
   const id = c.req.param('id')
   const child = await children.findOne({ _id: id }, { projection: { active: 1 } })
   if (!child) throw notFound()
   if (child.active) throw badRequest('Deactivate this scout first, then delete')
   await removeEntries({ child_id: id }, me(c))
+  await evaluations.deleteMany({ child_id: id })
   await children.deleteOne({ _id: id })
   return ok(c)
 })
@@ -485,8 +486,12 @@ app.post('/profiles/:id/password', requireAdmin, async (c) => {
 // ── seasons (admin) ─────────────────────────────────────────────────
 app.patch('/seasons/:id', requireAdmin, async (c) => {
   const { seasons } = await collections()
-  const updated = await seasons.findOneAndUpdate({ _id: c.req.param('id') },
-    { $set: { name: str((await body(c)).name, 'name', { max: 100 }) } }, { returnDocument: 'after' })
+  const b = await body(c)
+  const set: { name?: string; eval_max?: number } = {}
+  if (b.name !== undefined) set.name = str(b.name, 'name', { max: 100 })
+  if (b.eval_max !== undefined) set.eval_max = int(b.eval_max, 'eval_max', { min: 1, max: 1000 })
+  if (!Object.keys(set).length) throw badRequest('Nothing to change')
+  const updated = await seasons.findOneAndUpdate({ _id: c.req.param('id') }, { $set: set }, { returnDocument: 'after' })
   if (!updated) throw notFound()
   return c.json(out(updated))
 })
@@ -598,6 +603,35 @@ app.delete('/entries/:id', async (c) => {
 })
 
 // ── reports ─────────────────────────────────────────────────────────
+// ── evaluations (3 per semester, best 2 count) ─────────────────────
+app.get('/evaluations', async (c) => {
+  const { evaluations } = await collections()
+  return c.json((await evaluations.find({ season_id: str(c.req.query('season'), 'season') }).toArray()).map(out))
+})
+
+/** Set (or clear, with score null) one scout's score for one evaluation round. */
+app.put('/evaluations', async (c) => {
+  const b = await body(c)
+  const col = await collections()
+  const season = await col.seasons.findOne({ _id: str(b.season_id, 'season_id') })
+  if (!season) throw notFound('Season not found')
+  const childId = str(b.child_id, 'child_id')
+  if (!(await col.children.findOne({ _id: childId }, { projection: { _id: 1 } }))) throw notFound('Child not found')
+  const round = int(b.round, 'round', { min: 1, max: EVAL_ROUNDS })
+  const key = { season_id: season._id, child_id: childId, round }
+  if (b.score === null || b.score === '') {
+    await col.evaluations.deleteOne(key)
+    return ok(c)
+  }
+  const max = season.eval_max ?? EVAL_MAX_DEFAULT
+  const score = int(b.score, 'score')
+  if (score < 0 || score > max) throw badRequest(`score must be between 0 and ${max}`)
+  const updated = await col.evaluations.findOneAndUpdate(key,
+    { $set: { score, created_by: me(c)._id, updated_at: now() }, $setOnInsert: { _id: newId() } },
+    { upsert: true, returnDocument: 'after' })
+  return c.json(out(updated!))
+})
+
 app.get('/leaderboard', async (c) => c.json(await leaderboard(str(c.req.query('season'), 'season'))))
 
 app.get('/rating-avgs', async (c) => c.json(await ratingAverages(str(c.req.query('season'), 'season'))))

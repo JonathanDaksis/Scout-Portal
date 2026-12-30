@@ -3,7 +3,7 @@ import { useT } from '../../i18n'
 import type { DictKey } from '../../i18n/en'
 import { useAuth } from '../../lib/auth'
 import { useProfiles } from '../../lib/queries'
-import { PageHeader } from '../../components/ui'
+import { Hero, HERO_BTN } from '../../components/ui'
 import { BackIcon, CalendarIcon, ChartIcon, ChevronIcon, StarIcon, UserIcon, UsersIcon, CheckIcon } from '../../components/icons'
 import ChildrenAdmin from './ChildrenAdmin'
 import PatrolsAdmin from './PatrolsAdmin'
@@ -42,7 +42,10 @@ export default function Admin() {
 
   return (
     <>
-      <div className={open ? 'hidden md:block' : ''}><PageHeader title={t('adminTitle')} /></div>
+      <div className={open ? 'hidden md:block' : ''}>
+        <Hero title={t('adminTitle')}
+          action={pendingCount > 0 ? <Link to="/admin?tab=leaders" className={HERO_BTN}>{t('pendingRequests')} · {pendingCount}</Link> : undefined} />
+      </div>
       <div className="md:grid md:grid-cols-[13.5rem_minmax(0,1fr)] md:items-start md:gap-8">
         <nav aria-label={t('adminTitle')} className={`${open ? 'hidden' : ''} md:sticky md:top-6 md:block`}>
           <ul className="card list overflow-hidden">

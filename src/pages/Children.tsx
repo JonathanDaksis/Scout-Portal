@@ -5,7 +5,7 @@ import { useAuth } from '../lib/auth'
 import { useChildren, useCurrentSeason, useDefaultSectionId, useLeaderboard, usePatrols, useSections } from '../lib/queries'
 import { ageFrom, gradeLabel } from '../lib/grades'
 import type { Child } from '../lib/types'
-import { Empty, Loading, PageHeader, SectionTabs } from '../components/ui'
+import { Empty, HERO_BTN, Hero, HeroSearch, HeroStat, HeroSwitch, Loading } from '../components/ui'
 
 type SortKey = 'name' | 'grade' | 'age' | 'points'
 
@@ -75,17 +75,18 @@ export default function Children() {
 
   return (
     <>
-      <PageHeader title={t('childrenTitle')}>
-        {isAdmin && <Link to="/admin?tab=children" className="btn btn-primary">{t('addChild')}</Link>}
-      </PageHeader>
+      <Hero title={t('childrenTitle')}
+        switcher={sections && <HeroSwitch sections={sections} value={sectionId} allowAll
+          onChange={(id) => { const next = new URLSearchParams(params); next.set('section', id ?? 'all'); next.delete('patrol'); next.delete('grade'); setParams(next, { replace: true }) }} />}
+        action={isAdmin ? <Link to="/admin?tab=children" className={HERO_BTN}>{t('addChild')}</Link> : undefined}>
+        <HeroSearch value={search} onChange={(v) => set('q', v)} placeholder={t('searchScouts')} />
+        <dl className="mt-5 grid grid-cols-2 gap-3">
+          <HeroStat label={t('statScouts')} value={list.length} />
+          <HeroStat label={t('statPoints')} value={list.reduce((sum, c) => sum + (totals.get(c.id) ?? 0), 0).toLocaleString(lang === 'ar' ? 'ar-LB' : 'en-GB')} />
+        </dl>
+      </Hero>
 
       <div className="mb-4 space-y-3">
-        <div className="flex flex-wrap items-center gap-3">
-          {sections && <SectionTabs sections={sections} value={sectionId} allowAll
-            onChange={(id) => { const next = new URLSearchParams(params); next.set('section', id ?? 'all'); next.delete('patrol'); next.delete('grade'); setParams(next, { replace: true }) }} />}
-          <input type="search" className="input order-first min-w-0 basis-full sm:order-none sm:basis-auto sm:max-w-xs sm:flex-1" placeholder={t('searchScouts')} value={search}
-            onChange={(e) => set('q', e.target.value)} />
-        </div>
         <div className="flex flex-wrap items-center gap-2">
           <select className="input min-h-10 w-auto py-2 text-[15px]" value={grade} onChange={(e) => set('grade', e.target.value)} aria-label={t('grade')}>
             <option value="">{t('allGrades')}</option>
@@ -108,7 +109,6 @@ export default function Children() {
               {t('clearFilters')}
             </button>
           )}
-          <span className="ms-auto text-[13px] text-slate-500">{t('scoutCount', { n: list.length })}</span>
         </div>
       </div>
 

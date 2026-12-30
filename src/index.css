@@ -8,16 +8,16 @@
   --color-brand-50: #f6efef;
   --color-brand-100: #ecdcdc;
   --color-brand-200: #d9b9ba;
-  --color-brand-500: #7a2a30;
-  --color-brand-600: #5a1a1f;
-  --color-brand-700: #4e161b;
-  --color-brand-800: #3d1115;
-  --color-canvas: #f2f2f7;   /* iOS grouped background; cards are white on top */
-  /* Neutral greys (iOS), replacing Tailwind's blue-tinted slate. */
-  --color-slate-50: #f7f7f9;  --color-slate-100: #efeff4; --color-slate-200: #e3e3e8;
-  --color-slate-300: #c7c7cc; --color-slate-400: #8e8e93; --color-slate-500: #6c6c70;
-  --color-slate-600: #4a4a4e; --color-slate-700: #3a3a3c; --color-slate-800: #2c2c2e;
-  --color-slate-900: #1c1c1e;
+  --color-brand-500: #66222a;
+  --color-brand-600: #4a1419;
+  --color-brand-700: #3e1015;
+  --color-brand-800: #2e0c10;
+  --color-canvas: #e9edf6;   /* navy-tinted base under the wallpaper glows; cards are frosted glass on top */
+  /* Navy-tinted neutrals: very dark blue is the main colour, oxblood red the accent. */
+  --color-slate-50: #f4f6fb;  --color-slate-100: #eaeef7; --color-slate-200: #dde3f0;
+  --color-slate-300: #c0c8da; --color-slate-400: #8791ab; --color-slate-500: #636d86;
+  --color-slate-600: #464f68; --color-slate-700: #333b53; --color-slate-800: #222839;
+  --color-slate-900: #121828;
   --color-on-accent: #ffffff; /* text on solid colored fills; stays white in dark mode */
   --font-sans: "Inter Variable", "Noto Sans Arabic Variable", system-ui, -apple-system, "Segoe UI", Roboto, Tahoma, sans-serif;
 
@@ -33,17 +33,39 @@
   /* Never let the page pan sideways on phones (clip, unlike hidden, keeps sticky headers working). */
   html, body { -webkit-tap-highlight-color: transparent; overflow-x: clip; }
   :root {
-    --hairline: rgb(60 60 67 / 0.12);     /* separators and rings */
-    --hairline-strong: rgb(60 60 67 / 0.2); /* controls: inputs, empty tick boxes */
+    --hairline: rgb(30 45 90 / 0.12);     /* separators and rings */
+    --hairline-strong: rgb(30 45 90 / 0.22); /* controls: inputs, empty tick boxes */
     --hairline-hover: rgb(0 0 0 / 0.25);
     --shadow-soft: rgb(0 0 0 / 0.05);
     --skeleton-a: rgb(0 0 0 / 0.04);
     --skeleton-b: rgb(0 0 0 / 0.08);
     --overlay: rgb(0 0 0 / 0.3);
-    --material: rgb(249 249 249 / 0.8);
+    --material: rgb(244 246 252 / 0.72);
     --thumb: #ffffff;
+    --primary-top: #6c222a;
+    --primary-bottom: #4a1419;
+    --primary-glow: rgb(74 20 25 / 0.55);
+    /* Wallpaper glows and frosted-glass surfaces */
+    --wall-top: rgb(70 100 190 / 0.30);
+    --glow-red: rgb(150 45 58 / 0.16);
+    --glow-blue: rgb(50 80 170 / 0.22);
+    --glass: rgb(255 255 255 / 0.62);
+    --glass-hover: rgb(255 255 255 / 0.8);
+    --glass-edge: rgb(255 255 255 / 0.7);
   }
-  body { background: var(--color-canvas); color: var(--color-slate-900); font-feature-settings: "cv11", "ss01"; }
+  /* Wallpaper: a navy base, one glow that scrolls away with the page (body) and two soft glows that stay put (::before). */
+  body {
+    background-color: var(--color-canvas);
+    background-image: radial-gradient(130% 520px at 50% 0%, var(--wall-top), transparent 75%);
+    background-repeat: no-repeat;
+    color: var(--color-slate-900); font-feature-settings: "cv11", "ss01";
+  }
+  body::before {
+    content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+    background:
+      radial-gradient(60% 45% at 100% 0%, var(--glow-red), transparent 70%),
+      radial-gradient(70% 55% at 0% 100%, var(--glow-blue), transparent 70%);
+  }
   h1, h2, h3 { letter-spacing: -0.02em; text-wrap: balance; }
   :focus-visible { outline: 2px solid var(--color-brand-600); outline-offset: 2px; border-radius: 6px; }
   ::selection { background: var(--color-brand-100); }
@@ -59,10 +81,16 @@
   .btn {
     @apply inline-flex min-h-9 items-center justify-center gap-1.5 rounded-[10px] px-3.5 py-1.5 text-[14px] font-semibold select-none
       disabled:cursor-not-allowed disabled:opacity-45;
-    transition: transform 160ms var(--ease-out), background-color 150ms ease, color 150ms ease, box-shadow 150ms ease, opacity 150ms ease;
+    transition: transform 160ms var(--ease-out), background-color 150ms ease, color 150ms ease, box-shadow 150ms ease, opacity 150ms ease, filter 150ms ease;
   }
   .btn:active:not(:disabled) { transform: scale(0.97); }
-  .btn-primary { @apply bg-brand-600 text-on-accent hover:bg-brand-700; }
+  /* Primary: a lit oxblood gradient with a soft top highlight and glow, so it reads as raised, not flat. */
+  .btn-primary {
+    @apply text-on-accent;
+    background: linear-gradient(180deg, var(--primary-top), var(--primary-bottom));
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.18), inset 0 0 0 1px rgb(255 255 255 / 0.06), 0 6px 18px -8px var(--primary-glow);
+  }
+  .btn-primary:hover:not(:disabled) { filter: brightness(1.08); }
   .btn-outline { @apply bg-white text-slate-800 shadow-[0_0_0_1px_var(--hairline-strong)] hover:bg-slate-50; }
   /* Secondary in-page actions (Edit, Rename…): a visible tinted fill, not bare text. */
   .btn-soft { @apply bg-slate-100 text-slate-800 shadow-[0_0_0_1px_var(--hairline-strong)] hover:bg-slate-200 hover:text-slate-900; }
@@ -80,17 +108,23 @@
       shadow-[0_0_0_1px_var(--hairline-strong)] outline-none;
     transition: box-shadow 150ms ease;
   }
-  .input:focus { box-shadow: 0 0 0 1px var(--color-brand-600), 0 0 0 4px rgb(90 26 31 / 0.18); }
+  .input:focus { box-shadow: 0 0 0 1px var(--color-brand-600), 0 0 0 4px rgb(74 20 25 / 0.18); }
   select.input { @apply cursor-pointer pe-9; }
 
   .label { @apply mb-1.5 block text-[13px] font-medium text-slate-600; }
 
   /* iOS inset-grouped surface: white on the grey canvas, no border, no shadow. */
-  .card { @apply rounded-[14px] bg-white; }
-  a.card, button.card { transition: transform 160ms var(--ease-out), background-color 150ms ease; }
+  .card {
+    @apply rounded-[14px];
+    background: var(--glass);
+    box-shadow: inset 0 0 0 1px var(--glass-edge);
+    backdrop-filter: blur(18px) saturate(150%);
+    -webkit-backdrop-filter: blur(18px) saturate(150%);
+  }
+  a.card, button.card { transition: transform 160ms var(--ease-out), background 150ms ease; }
   a.card:active, button.card:active { transform: scale(0.985); }
   @media (hover: hover) and (pointer: fine) {
-    a.card:hover, button.card:hover { background-color: var(--color-slate-50); }
+    a.card:hover, button.card:hover { background: var(--glass-hover); }
   }
 
   .table { @apply w-full text-sm; }
@@ -204,6 +238,7 @@
 
 @media (prefers-reduced-transparency: reduce) {
   .material { background: var(--color-white); backdrop-filter: none; -webkit-backdrop-filter: none; }
+  .card { background: var(--color-white); backdrop-filter: none; -webkit-backdrop-filter: none; }
 }
 
 /* Wrong password: a short horizontal shake (rare, so it may be expressive). */
@@ -219,17 +254,17 @@
    existing class (bg-white, text-slate-500, bg-red-50 …) adapt without touching the components.
    Neutral iOS dark (base #000, elevated #1c1c1e) with oxblood accents. */
 .dark {
-  --color-canvas: #000000;
-  --color-white: #1c1c1e;   /* "white" = elevated surface */
-  --color-black: #ffffff;   /* black/[x] tints become light tints */
+  --color-canvas: #02050e;   /* very dark navy */
+  --color-white: #0a1126;    /* "white" = solid elevated surface (inputs, sheets, pills) */
+  --color-black: #ffffff;    /* black/[x] tints become light tints */
 
-  --color-slate-50: #242426;  --color-slate-100: #2c2c2e; --color-slate-200: #3a3a3c;
-  --color-slate-300: #48484a; --color-slate-400: #757578; --color-slate-500: #98989d;
-  --color-slate-600: #aeaeb2; --color-slate-700: #d1d1d6; --color-slate-800: #e5e5ea;
-  --color-slate-900: #f5f5f7;
+  --color-slate-50: #0d1530;  --color-slate-100: #121c3d; --color-slate-200: #1b2849;
+  --color-slate-300: #33426a; --color-slate-400: #6b789c; --color-slate-500: #94a0c0;
+  --color-slate-600: #b0b9d3; --color-slate-700: #cdd4e6; --color-slate-800: #e3e8f4;
+  --color-slate-900: #f3f5fb;
 
   --color-brand-50: #251719;  --color-brand-100: #331c1f; --color-brand-200: #4a2428;
-  --color-brand-500: #a34148; --color-brand-600: #8a3138; --color-brand-700: #e2a7a8; --color-brand-800: #efc8c8;
+  --color-brand-500: #8a3039; --color-brand-600: #74232b; --color-brand-700: #f0a9ab; --color-brand-800: #f6cfd0;
 
   --color-emerald-50: #0f2a1f; --color-emerald-700: #6ee7b7;
   --color-red-50: #3a1618;     --color-red-600: #f05252;  --color-red-700: #fca5a5;
@@ -238,18 +273,27 @@
   --color-violet-50: #241a3d;  --color-violet-700: #c4b5fd;
   --color-rose-100: #3a1a24;   --color-rose-700: #fda4af;
 
-  --hairline: rgb(84 84 88 / 0.5);
-  --hairline-strong: rgb(84 84 88 / 0.7);
-  --hairline-hover: rgb(255 255 255 / 0.3);
-  --shadow-soft: rgb(0 0 0 / 0.3);
+  --hairline: rgb(150 170 230 / 0.16);
+  --hairline-strong: rgb(150 170 230 / 0.28);
+  --hairline-hover: rgb(190 205 255 / 0.4);
+  --shadow-soft: rgb(0 0 0 / 0.4);
   --skeleton-a: rgb(255 255 255 / 0.05);
   --skeleton-b: rgb(255 255 255 / 0.1);
-  --overlay: rgb(0 0 0 / 0.55);
-  --material: rgb(28 28 30 / 0.8);
-  --thumb: #636366;
+  --overlay: rgb(2 5 14 / 0.65);
+  --material: rgb(6 11 28 / 0.75);
+  --thumb: #34457a;
+  --primary-top: #a83b46;
+  --primary-bottom: #6e222a;
+  --primary-glow: rgb(168 59 70 / 0.55);
+
+  --wall-top: rgb(22 42 100 / 0.45);
+  --glow-red: rgb(120 28 40 / 0.26);
+  --glow-blue: rgb(22 46 115 / 0.32);
+  --glass: rgb(120 150 230 / 0.07);
+  --glass-hover: rgb(120 150 230 / 0.12);
+  --glass-edge: rgb(150 175 240 / 0.14);
 }
-.dark .btn-primary:hover:not(:disabled) { background-color: #9a3a41; }
-.dark .input { background-color: #2c2c2e; }
+.dark .input { background-color: #0f1834; }
 .dark .btn-outline { background-color: var(--color-slate-100); }
 .dark .btn-soft { background-color: var(--color-slate-200); color: var(--color-slate-900); box-shadow: 0 0 0 1px var(--hairline-strong); }
 .dark .btn-soft:hover:not(:disabled) { background-color: var(--color-slate-300); }

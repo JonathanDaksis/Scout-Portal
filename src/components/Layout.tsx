@@ -9,7 +9,7 @@ import { Modal, useSlidingThumb } from './ui'
 import { useProfiles } from '../lib/queries'
 import { toast } from './toast'
 import {
-  CalendarIcon, ChartIcon, ChevronIcon, GearIcon, HomeIcon, GlobeIcon, LogoutIcon, MenuIcon, MoonIcon, SidebarIcon, SunIcon, TrophyIcon, UserIcon, UsersIcon,
+  CalendarIcon, ChartIcon, ClipboardIcon, ChevronIcon, GearIcon, HomeIcon, GlobeIcon, LogoutIcon, MenuIcon, MoonIcon, SidebarIcon, SunIcon, TrophyIcon, UserIcon, UsersIcon,
 } from './icons'
 
 export function LangToggle({ compact = false, className = '' }: { compact?: boolean; className?: string }) {
@@ -97,6 +97,7 @@ export default function Layout() {
     { to: '/meetings', key: 'navMeetings', icon: CalendarIcon },
     { to: '/children', key: 'navChildren', icon: UsersIcon },
     { to: '/leaderboard', key: 'navLeaderboard', icon: TrophyIcon },
+    { to: '/evaluations', key: 'navEvaluations', icon: ClipboardIcon },
     { to: '/reports', key: 'navReports', icon: ChartIcon },
     ...(isAdmin ? [{ to: '/admin', key: 'navAdmin' as DictKey, icon: GearIcon }] : []),
   ]

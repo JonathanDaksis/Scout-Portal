@@ -11,6 +11,7 @@ import ChildProfile from './pages/ChildProfile'
 import Meetings from './pages/Meetings'
 import MeetingSheet from './pages/MeetingSheet'
 import Reports from './pages/Reports'
+import Evaluations from './pages/Evaluations'
 import Account from './pages/Account'
 import Admin from './pages/admin/Admin'
 
@@ -40,6 +41,7 @@ export default function App() {
         <Route path="children/:id" element={<ChildProfile />} />
         <Route path="meetings" element={<Meetings />} />
         <Route path="meetings/:id" element={<MeetingSheet />} />
+        <Route path="evaluations" element={<Evaluations />} />
         <Route path="reports" element={<Reports />} />
         <Route path="account" element={<Account />} />
         <Route path="admin" element={<Admin />} />

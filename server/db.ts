@@ -1,6 +1,6 @@
 import { MongoClient, type Db } from 'mongodb'
 import type {
-  Child, Lang, Meeting, MeetingParameter, Parameter, Patrol, RatingCategory, ScoreEntry, Season, Section,
+  Child, Evaluation, Lang, Meeting, MeetingParameter, Parameter, Patrol, RatingCategory, ScoreEntry, Season, Section,
 } from '../src/lib/types'
 
 /** A document as stored in MongoDB: the API's `id` is kept as a string `_id`. */
@@ -79,6 +79,7 @@ export async function collections() {
     meetings: db.collection<Stored<Meeting>>('meetings'),
     meetingParameters: db.collection<Stored<MeetingParameter>>('meeting_parameters'),
     entries: db.collection<Stored<ScoreEntry>>('score_entries'),
+    evaluations: db.collection<Stored<Evaluation>>('evaluations'),
     audit: db.collection<AuditDoc>('audit_log'),
     resets: db.collection<ResetDoc>('password_resets'),
   }
@@ -102,6 +103,8 @@ async function ensureIndexes(db: Db) {
       { unique: true, partialFilterExpression: { kind: 'parameter' } }),
     db.collection('score_entries').createIndex({ meeting_parameter_id: 1, child_id: 1 },
       { unique: true, partialFilterExpression: { kind: 'meeting_parameter' } }),
+    // One score per scout per evaluation round per season.
+    db.collection('evaluations').createIndex({ season_id: 1, child_id: 1, round: 1 }, { unique: true }),
     db.collection('audit_log').createIndex({ at: -1 }),
     db.collection('password_resets').createIndex({ expires_at: 1 }, { expireAfterSeconds: 0 }),
   ])

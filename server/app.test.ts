@@ -26,6 +26,7 @@ function client() {
     get: (p: string) => call('GET', p),
     post: (p: string, b: unknown = {}) => call('POST', p, b),
     patch: (p: string, b: unknown) => call('PATCH', p, b),
+    put: (p: string, b: unknown) => call('PUT', p, b),
     del: (p: string) => call('DELETE', p, {}),
   }
 }
@@ -336,5 +337,38 @@ describe('staying signed in', () => {
     const res = await me(await tokenFor(id, 60))
     expect(res.status).toBe(200)
     expect(res.headers.get('set-cookie')).toBeNull()
+  })
+})
+
+describe('evaluations', () => {
+  const scorer = client()
+  it('counts only the best 2 of 3 scores towards the total, capped at the season maximum', async () => {
+    await admin.post('/profiles', { full_name: 'Eval Leader', email: 'eval@example.com', password: 'eval-pass-1' })
+    expect((await scorer.post('/auth/login', { email: 'eval@example.com', password: 'eval-pass-1' })).status).toBe(200)
+    const season = (await admin.get('/seasons')).data.find((x: { is_current: boolean }) => x.is_current)
+    const sections = (await admin.get('/sections')).data
+    const child = (await admin.post('/children', { full_name: 'Eval Kid', section_id: sections[0].id })).data
+    const before = (await scorer.get(`/leaderboard?season=${season.id}`)).data.find((r: { child_id: string }) => r.child_id === child.id)
+    expect(before.evaluation).toBe(0)
+
+    for (const [round, score] of [[1, 12], [2, 18], [3, 15]]) {
+      expect((await scorer.put('/evaluations', { season_id: season.id, child_id: child.id, round, score })).status).toBe(200)
+    }
+    // Re-saving a round replaces its score rather than adding another.
+    expect((await scorer.put('/evaluations', { season_id: season.id, child_id: child.id, round: 1, score: 10 })).status).toBe(200)
+    const row = (await scorer.get(`/leaderboard?season=${season.id}`)).data.find((r: { child_id: string }) => r.child_id === child.id)
+    expect(row.evaluation).toBe(33)       // 18 + 15; the 10 is dropped
+    expect(row.total).toBe(before.total + 33)
+
+    expect((await scorer.put('/evaluations', { season_id: season.id, child_id: child.id, round: 2, score: 21 })).status).toBe(400) // default max 20
+    expect((await scorer.put('/evaluations', { season_id: season.id, child_id: child.id, round: 4, score: 5 })).status).toBe(400)
+    expect((await scorer.patch(`/seasons/${season.id}`, { eval_max: 30 })).status).toBe(403)
+    expect((await admin.patch(`/seasons/${season.id}`, { eval_max: 30 })).data.eval_max).toBe(30)
+    expect((await scorer.put('/evaluations', { season_id: season.id, child_id: child.id, round: 2, score: 25 })).status).toBe(200)
+
+    // Clearing a score removes it.
+    expect((await scorer.put('/evaluations', { season_id: season.id, child_id: child.id, round: 2, score: null })).status).toBe(200)
+    const list = (await scorer.get(`/evaluations?season=${season.id}`)).data.filter((e: { child_id: string }) => e.child_id === child.id)
+    expect(list.map((e: { round: number }) => e.round).sort()).toEqual([1, 3])
   })
 })

@@ -5,7 +5,7 @@ import { useT } from '../i18n'
 import { api } from '../lib/api'
 import { keys, useDefaultSectionId, useMeetings, useProfileNames, useSections } from '../lib/queries'
 import type { Meeting } from '../lib/types'
-import { Empty, Field, Loading, Modal, PageHeader, SectionTabs } from '../components/ui'
+import { Empty, Field, HERO_BTN, Hero, HeroStat, HeroSwitch, Loading, Modal } from '../components/ui'
 import { PastSeasonNotice, SeasonSelect } from '../components/SeasonSelect'
 import { toast, toastError } from '../components/toast'
 import { ChevronIcon, PlusIcon } from '../components/icons'
@@ -16,7 +16,8 @@ export const today = () => {
 }
 
 export default function Meetings() {
-  const { t, pick, fmtDate } = useT()
+  const { t, lang } = useT()
+  const locale = lang === 'ar' ? 'ar-LB' : 'en-GB'
   const [seasonId, setSeasonId] = useState<string>()
   const [sectionId, setSectionId] = useState<string | null>(null)
   const [creating, setCreating] = useState(false)
@@ -24,33 +25,43 @@ export default function Meetings() {
   const { data: meetings, isLoading } = useMeetings(seasonId)
   const names = useProfileNames()
 
-  const sectionName = new Map((sections ?? []).map((s) => [s.id, pick(s)]))
   const defaultSection = useDefaultSectionId()
   const activeSection = sectionId ?? defaultSection
   const list = (meetings ?? []).filter((m) => m.section_id === activeSection)
 
   return (
     <>
-      <PageHeader title={t('meetingsTitle')}>
-        <SeasonSelect value={seasonId} onChange={setSeasonId} />
-        <button className="btn btn-primary" onClick={() => setCreating(true)}><PlusIcon size={16} />{t('newMeeting')}</button>
-      </PageHeader>
+      <Hero title={t('meetingsTitle')}
+        switcher={sections && <HeroSwitch sections={sections} value={activeSection} onChange={setSectionId} />}
+        action={<button className={HERO_BTN} onClick={() => setCreating(true)}><PlusIcon size={18} />{t('newMeeting')}</button>}>
+        <dl className="mt-5 grid grid-cols-2 gap-3">
+          <HeroStat label={t('statMeetings')} value={list.length} />
+          <HeroStat label={t('latestMeeting')} value={list[0] ? new Date(list[0].date + 'T00:00').toLocaleDateString(locale, { day: 'numeric', month: 'short' }) : '—'} />
+        </dl>
+      </Hero>
+      <div className="mb-4 flex flex-wrap items-center gap-2"><SeasonSelect value={seasonId} onChange={setSeasonId} /></div>
       <PastSeasonNotice seasonId={seasonId} />
-      {sections && <div className="mb-4"><SectionTabs sections={sections} value={activeSection} onChange={setSectionId} /></div>}
 
       {isLoading || !seasonId ? <Loading /> : list.length === 0 ? <Empty /> : (
         <ul key={activeSection ?? ''} className="stagger card list overflow-hidden">
-          {list.map((m) => (
-            <li key={m.id}>
-              <Link to={`/meetings/${m.id}`} className="row min-h-16">
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[17px] font-semibold">{fmtDate(m.date)}{m.title && <span className="font-normal text-slate-500"> · {m.title}</span>}</span>
-                  <span className="block truncate text-[13px] text-slate-500">{sectionName.get(m.section_id)} · {names.get(m.created_by)}</span>
-                </span>
-                <ChevronIcon size={16} className="shrink-0 text-slate-400 rtl:-scale-x-100" />
-              </Link>
-            </li>
-          ))}
+          {list.map((m) => {
+            const d = new Date(m.date + 'T00:00')
+            return (
+              <li key={m.id}>
+                <Link to={`/meetings/${m.id}`} className="row min-h-16">
+                  <span className="flex size-11 shrink-0 flex-col items-center justify-center rounded-xl bg-brand-600/10 text-brand-700" aria-hidden>
+                    <span className="text-[17px] leading-none font-bold tabular-nums">{d.getDate()}</span>
+                    <span className="mt-0.5 text-[10px] leading-none font-semibold uppercase">{d.toLocaleDateString(locale, { month: 'short' })}</span>
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[17px] font-semibold">{m.title || d.toLocaleDateString(locale, { weekday: 'long' })}</span>
+                    <span className="block truncate text-[13px] text-slate-500">{d.toLocaleDateString(locale, { weekday: 'long' })} · {names.get(m.created_by)}</span>
+                  </span>
+                  <ChevronIcon size={16} className="shrink-0 text-slate-400 rtl:-scale-x-100" />
+                </Link>
+              </li>
+            )
+          })}
         </ul>
       )}
 

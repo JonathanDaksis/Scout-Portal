@@ -10,7 +10,7 @@ import { attendancePct, rankRows } from '../lib/scoring'
 import { ageFrom } from '../lib/grades'
 import { downloadWorkbook } from '../lib/export'
 import type { EntryKind } from '../lib/types'
-import { Empty, Loading, PageHeader, SectionTabs, Spinner } from '../components/ui'
+import { Empty, HERO_BTN, Hero, HeroStat, HeroSwitch, Loading, Spinner } from '../components/ui'
 import { DownloadIcon } from '../components/icons'
 import { SeasonSelect } from '../components/SeasonSelect'
 import { toast, toastError } from '../components/toast'
@@ -125,18 +125,22 @@ export default function Reports() {
 
   return (
     <>
-      <PageHeader title={t('reportsTitle')}>
-        <SeasonSelect value={seasonId} onChange={setSeasonId} />
-      </PageHeader>
-
-      {sections && <div className="mb-5"><SectionTabs sections={sections} value={sectionId} onChange={setSectionId} allowAll /></div>}
-
-      <div className="mb-3 flex items-center justify-between gap-3">
-        <h2 className="text-lg font-semibold">{t('attendance')}</h2>
-        <button className="btn btn-primary" onClick={exportExcel} disabled={exporting || !seasonId}>
+      <Hero title={t('reportsTitle')}
+        switcher={sections && <HeroSwitch sections={sections} value={sectionId} onChange={setSectionId} allowAll />}
+        action={<button className={HERO_BTN} onClick={exportExcel} disabled={exporting || !seasonId}>
           {exporting ? <Spinner size={16} /> : <DownloadIcon size={16} />}{exporting ? t('exporting') : t('downloadExcel')}
-        </button>
-      </div>
+        </button>}>
+        <dl className="mt-5 grid grid-cols-2 gap-3">
+          <HeroStat label={t('statScouts')} value={attRows.length} />
+          <HeroStat label={t('statAttendance')} value={(() => {
+            const p = attRows.map((a) => a.pct).filter((x): x is number => x !== null)
+            return p.length ? `${Math.round(p.reduce((x, y) => x + y, 0) / p.length)}%` : '—'
+          })()} />
+        </dl>
+      </Hero>
+      <div className="mb-4 flex flex-wrap items-center gap-2"><SeasonSelect value={seasonId} onChange={setSeasonId} /></div>
+
+      <h2 className="mb-3 text-lg font-semibold">{t('attendance')}</h2>
       {isLoading || !seasonId ? <Loading /> : attRows.length === 0 ? <Empty /> : (
         <div className="card overflow-x-auto">
           <table className="table">

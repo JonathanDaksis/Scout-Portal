@@ -2,7 +2,8 @@
 import type { Filter } from 'mongodb'
 import { collections, newId, now, out, type Stored, type UserDoc } from './db.js'
 import { badRequest, forbidden, int, notFound, optStr, str } from './errors.js'
-import type { EntryKind, ScoreEntry } from '../src/lib/types'
+import { EVAL_COUNTED, type EntryKind, type ScoreEntry } from '../src/lib/types'
+import { bestOf } from '../src/lib/scoring.js'
 
 type EntryDoc = Stored<ScoreEntry>
 const KINDS: EntryKind[] = ['parameter', 'meeting_parameter', 'manual', 'rating']
@@ -156,18 +157,24 @@ export async function withRefs(entries: EntryDoc[]) {
 
 export async function leaderboard(seasonId: string) {
   const c = await collections()
-  const [children, sums] = await Promise.all([
+  const [children, sums, evals] = await Promise.all([
     c.children.find().toArray(),
     c.entries.aggregate<{ _id: string; total: number }>([
       { $match: { season_id: seasonId } },
       { $group: { _id: '$child_id', total: { $sum: '$points' } } },
     ]).toArray(),
+    c.evaluations.find({ season_id: seasonId }).toArray(),
   ])
   const totals = new Map(sums.map((s) => [s._id, s.total]))
-  return children.map((ch) => ({
-    child_id: ch._id, full_name: ch.full_name, section_id: ch.section_id, patrol_id: ch.patrol_id, active: ch.active,
-    season_id: seasonId, total: totals.get(ch._id) ?? 0,
-  }))
+  const scores = new Map<string, number[]>()
+  for (const e of evals) scores.set(e.child_id, [...(scores.get(e.child_id) ?? []), e.score])
+  return children.map((ch) => {
+    const evaluation = bestOf(scores.get(ch._id) ?? [], EVAL_COUNTED)
+    return {
+      child_id: ch._id, full_name: ch.full_name, section_id: ch.section_id, patrol_id: ch.patrol_id, active: ch.active,
+      season_id: seasonId, total: (totals.get(ch._id) ?? 0) + evaluation, evaluation,
+    }
+  })
 }
 
 export async function ratingAverages(seasonId: string) {

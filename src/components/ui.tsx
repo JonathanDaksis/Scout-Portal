@@ -139,14 +139,16 @@ export function useSlidingThumb(activeKey: string | null | undefined, deps: unkn
   return { containerRef, register, thumbStyle }
 }
 
-export function Segmented<T extends string | null>({ options, value, onChange, ariaLabel }: {
+export function Segmented<T extends string | null>({ options, value, onChange, ariaLabel, full = false }: {
   options: { value: T; label: string }[]; value: T; onChange: (v: T) => void; ariaLabel?: string
+  /** Stretch to the full width with equal segments (phones). */
+  full?: boolean
 }) {
   const key = (v: T) => v ?? '__all'
   const { containerRef, register, thumbStyle } = useSlidingThumb(key(value), [options.map((o) => o.label).join('|')])
   return (
     <div ref={containerRef} role="tablist" aria-label={ariaLabel}
-      className="relative inline-flex max-w-full overflow-x-auto rounded-xl bg-black/[0.05] p-1 [scrollbar-width:none]">
+      className={`relative ${full ? 'flex w-full' : 'inline-flex max-w-full'} overflow-x-auto rounded-xl bg-black/[0.05] p-1 [scrollbar-width:none]`}>
       {thumbStyle && (
         <span aria-hidden style={thumbStyle}
           className="slide-thumb absolute inset-y-1 left-0 rounded-[9px] bg-[var(--thumb)] shadow-[0_1px_3px_rgb(0_0_0/0.12),0_0_0_0.5px_var(--hairline)]" />
@@ -154,7 +156,7 @@ export function Segmented<T extends string | null>({ options, value, onChange, a
       {options.map((o) => (
         <button key={key(o.value)} ref={register(key(o.value))} role="tab" aria-selected={value === o.value}
           onClick={() => onChange(o.value)}
-          className={`pressable relative z-10 whitespace-nowrap rounded-[9px] px-4 py-1.5 text-sm font-medium transition-colors duration-200 ${
+          className={`pressable relative z-10 whitespace-nowrap rounded-[9px] py-1.5 text-sm font-medium transition-colors duration-200 ${full ? 'flex-1 px-2' : 'px-4'} ${
             value === o.value ? 'text-slate-900' : 'text-slate-500 hover:text-slate-800'}`}>
           {o.label}
         </button>
@@ -176,6 +178,69 @@ export function SectionTabs({ sections, value, onChange, allowAll = false }: {
 
 // ───────────────────────── Small pieces ─────────────────────────
 
+export const HERO_BG = 'radial-gradient(85% 110% at 100% 0%, rgba(140,34,46,0.55) 0%, rgba(140,34,46,0) 60%), linear-gradient(150deg, rgba(15,28,66,0.95) 0%, rgba(3,7,20,0.97) 100%)'
+/** White button for use on the hero (fixed colours: the theme's white is remapped in dark mode). */
+export const HERO_BTN = 'pressable inline-flex min-h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[#fff] px-4 text-[14px] font-semibold text-[#4a1419] disabled:opacity-60'
+
+/** The oxblood gradient block every main page opens with: group switch, title and the page's key content/numbers. */
+export function Hero({ title, subtitle, switcher, action, children, compact = false }: {
+  title: string; subtitle?: ReactNode; switcher?: ReactNode; action?: ReactNode; children?: ReactNode
+  /** Smaller title, for long names. */
+  compact?: boolean
+}) {
+  return (
+    <section className="relative mb-5 overflow-hidden rounded-[28px] p-5 text-[#fff] shadow-[inset_0_0_0_1px_#ffffff1f,0_12px_40px_-12px_rgb(5_10_30/0.5)] sm:p-7" style={{ background: HERO_BG }}>
+      {switcher && <div className="mb-4">{switcher}</div>}
+      <div className="flex items-start justify-between gap-3">
+        <h1 className={`min-w-0 leading-[1.1] font-bold tracking-[-0.03em] ${compact ? 'text-[24px] sm:text-[30px]' : 'text-[32px] sm:text-[40px]'}`}>{title}</h1>
+        {action && <div className="shrink-0 pt-1">{action}</div>}
+      </div>
+      {subtitle && <p className="mt-1 text-[15px] text-[#ffffffbf]">{subtitle}</p>}
+      {children}
+    </section>
+  )
+}
+
+/** Translucent group switch for the hero. */
+export function HeroSwitch({ sections, value, onChange, allowAll = false }: {
+  sections: Section[]; value: string | null; onChange: (id: string | null) => void; allowAll?: boolean
+}) {
+  const { t, pick } = useT()
+  const options = [
+    ...(allowAll ? [{ id: null as string | null, label: t('all') }] : []),
+    ...sections.map((s) => ({ id: s.id as string | null, label: pick(s) })),
+  ]
+  return (
+    <div role="tablist" aria-label={t('section')} className="inline-flex max-w-full overflow-x-auto rounded-full bg-[#ffffff26] p-1 [scrollbar-width:none]">
+      {options.map((o) => (
+        <button key={o.id ?? '__all'} role="tab" aria-selected={o.id === value} onClick={() => onChange(o.id)}
+          className={`pressable min-h-8 whitespace-nowrap rounded-full px-4 text-[14px] font-semibold transition-colors duration-200 ${o.id === value ? 'bg-[#fff] text-[#4a1419]' : 'text-[#ffffffd9]'}`}>
+          {o.label}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+/** A big number on the hero. Put several in <dl className="mt-5 grid grid-cols-3 gap-3">. */
+export function HeroStat({ label, value, unit }: { label: string; value: ReactNode; unit?: string }) {
+  return (
+    <div className="min-w-0">
+      <dd className="text-[28px] leading-none font-bold tracking-tight tabular-nums">{value}{unit && <span className="ms-1 text-[13px] font-medium text-[#ffffffbf]">{unit}</span>}</dd>
+      <dt className="mt-1 text-[12px] leading-snug text-[#ffffffbf]">{label}</dt>
+    </div>
+  )
+}
+
+/** Search field styled for the hero. */
+export function HeroSearch({ value, onChange, placeholder }: { value: string; onChange: (v: string) => void; placeholder: string }) {
+  return (
+    <input type="search" value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} aria-label={placeholder}
+      className="mt-4 min-h-11 w-full rounded-xl border-0 bg-[#ffffff26] px-4 text-[16px] text-[#fff] outline-none placeholder:text-[#ffffffa6] focus:bg-[#ffffff3d] sm:max-w-sm" />
+  )
+}
+
+/** Plain title + controls, for the few pages without a hero. */
 export function PageHeader({ title, subtitle, children }: { title: string; subtitle?: ReactNode; children?: ReactNode }) {
   return (
     <div className="mb-5 flex flex-wrap items-end justify-between gap-x-3 gap-y-3">
