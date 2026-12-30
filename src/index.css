@@ -12,9 +12,14 @@
   --color-brand-600: #5a1a1f;
   --color-brand-700: #4e161b;
   --color-brand-800: #3d1115;
-  --color-canvas: #ffffff;
+  --color-canvas: #f2f2f7;   /* iOS grouped background; cards are white on top */
+  /* Neutral greys (iOS), replacing Tailwind's blue-tinted slate. */
+  --color-slate-50: #f7f7f9;  --color-slate-100: #efeff4; --color-slate-200: #e3e3e8;
+  --color-slate-300: #c7c7cc; --color-slate-400: #8e8e93; --color-slate-500: #6c6c70;
+  --color-slate-600: #4a4a4e; --color-slate-700: #3a3a3c; --color-slate-800: #2c2c2e;
+  --color-slate-900: #1c1c1e;
   --color-on-accent: #ffffff; /* text on solid colored fills; stays white in dark mode */
-  --font-sans: system-ui, -apple-system, "SF Pro Text", "Segoe UI", Roboto, "Noto Sans Arabic", Tahoma, sans-serif;
+  --font-sans: "Inter Variable", "Noto Sans Arabic Variable", system-ui, -apple-system, "Segoe UI", Roboto, Tahoma, sans-serif;
 
   /* Motion tokens (Emil Kowalski / Apple): strong ease-out for UI, iOS drawer curve for sheets. */
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
@@ -28,14 +33,14 @@
   /* Never let the page pan sideways on phones (clip, unlike hidden, keeps sticky headers working). */
   html, body { -webkit-tap-highlight-color: transparent; overflow-x: clip; }
   :root {
-    --hairline: rgb(0 0 0 / 0.08);        /* 1px rings around surfaces */
-    --hairline-strong: rgb(0 0 0 / 0.14); /* controls: inputs, empty tick boxes */
+    --hairline: rgb(60 60 67 / 0.12);     /* separators and rings */
+    --hairline-strong: rgb(60 60 67 / 0.2); /* controls: inputs, empty tick boxes */
     --hairline-hover: rgb(0 0 0 / 0.25);
     --shadow-soft: rgb(0 0 0 / 0.05);
     --skeleton-a: rgb(0 0 0 / 0.04);
     --skeleton-b: rgb(0 0 0 / 0.08);
     --overlay: rgb(0 0 0 / 0.3);
-    --material: rgb(255 255 255 / 0.72);
+    --material: rgb(249 249 249 / 0.8);
     --thumb: #ffffff;
   }
   body { background: var(--color-canvas); color: var(--color-slate-900); font-feature-settings: "cv11", "ss01"; }
@@ -52,24 +57,24 @@
   .pressable:active:not(:disabled) { transform: scale(0.97); }
 
   .btn {
-    @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold select-none
+    @apply inline-flex min-h-9 items-center justify-center gap-1.5 rounded-[10px] px-3.5 py-1.5 text-[14px] font-semibold select-none
       disabled:cursor-not-allowed disabled:opacity-45;
     transition: transform 160ms var(--ease-out), background-color 150ms ease, color 150ms ease, box-shadow 150ms ease, opacity 150ms ease;
   }
   .btn:active:not(:disabled) { transform: scale(0.97); }
-  .btn-primary { @apply bg-brand-600 text-on-accent shadow-sm shadow-brand-600/25 hover:bg-brand-700; }
-  .btn-outline { @apply bg-white text-slate-800 shadow-[0_0_0_1px_var(--hairline-hover),0_1px_3px_var(--shadow-soft)] hover:bg-slate-50; }
+  .btn-primary { @apply bg-brand-600 text-on-accent hover:bg-brand-700; }
+  .btn-outline { @apply bg-white text-slate-800 shadow-[0_0_0_1px_var(--hairline-strong)] hover:bg-slate-50; }
   /* Secondary in-page actions (Edit, Rename…): a visible tinted fill, not bare text. */
   .btn-soft { @apply bg-slate-100 text-slate-800 shadow-[0_0_0_1px_var(--hairline-strong)] hover:bg-slate-200 hover:text-slate-900; }
   /* Compact size for actions inside table rows and lists. */
-  .btn-sm { @apply gap-1.5 rounded-lg px-3 py-1.5 text-[13px]; }
+  .btn-sm { @apply min-h-8 gap-1 rounded-lg px-2.5 py-1 text-[13px]; }
   /* A group of row actions: evenly spaced, never touching. */
   .row-actions { @apply inline-flex items-center justify-end gap-2; }
   .btn-ghost { @apply text-slate-600 hover:bg-black/[0.04] hover:text-slate-900; }
   .btn-danger { @apply bg-red-50 text-red-600 shadow-[0_0_0_1px_rgb(220_38_38/0.3)] hover:bg-red-600 hover:text-white; }
 
   .input {
-    @apply w-full rounded-xl border-0 bg-white px-3.5 py-2.5 text-[15px] text-slate-900 placeholder:text-slate-400
+    @apply min-h-10 w-full rounded-[10px] border-0 bg-white px-3.5 py-2 text-base text-slate-900 placeholder:text-slate-400
       shadow-[0_0_0_1px_var(--hairline-strong)] outline-none;
     transition: box-shadow 150ms ease;
   }
@@ -78,20 +83,26 @@
 
   .label { @apply mb-1.5 block text-[13px] font-medium text-slate-600; }
 
-  .card {
-    @apply rounded-2xl bg-white;
-    box-shadow: 0 0 0 1px var(--hairline), 0 1px 3px var(--shadow-soft);
-  }
-  a.card, button.card { transition: transform 160ms var(--ease-out), box-shadow 200ms ease; }
+  /* iOS inset-grouped surface: white on the grey canvas, no border, no shadow. */
+  .card { @apply rounded-[14px] bg-white; }
+  a.card, button.card { transition: transform 160ms var(--ease-out), background-color 150ms ease; }
   a.card:active, button.card:active { transform: scale(0.985); }
   @media (hover: hover) and (pointer: fine) {
-    a.card:hover, button.card:hover { box-shadow: 0 0 0 1px var(--hairline-strong), 0 6px 20px -6px rgb(0 0 0 / 0.18); }
+    a.card:hover, button.card:hover { background-color: var(--color-slate-50); }
   }
 
   .table { @apply w-full text-sm; }
-  .table th { @apply px-4 py-2.5 text-start text-[11px] font-semibold uppercase tracking-wider text-slate-400; }
-  .table td { @apply border-t border-black/[0.05] px-4 py-3; }
+  .table th { @apply px-4 py-2.5 text-start text-xs font-medium text-slate-500; }
+  .table td { @apply border-t px-4 py-3; border-color: var(--hairline); }
   .table tbody tr { transition: background-color 120ms ease; }
+
+  /* Inset grouped list: rows share one white surface, separated by inset hairlines (iOS Settings). */
+  .group-title { @apply mb-1.5 px-4 text-[13px] font-medium text-slate-500; }
+  .list > * + * { position: relative; }
+  .list > * + *::before { content: ""; position: absolute; inset-inline-start: 1rem; inset-inline-end: 0; top: 0; height: 1px; background: var(--hairline); }
+  .row { @apply flex min-h-14 items-center gap-3 px-4 py-2.5; }
+  a.row, button.row { transition: background-color 120ms ease; }
+  a.row:active, button.row:active { background-color: var(--color-slate-100); }
 
   .chip { @apply inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium; }
 
@@ -204,16 +215,16 @@
 /* ───────────────────────── Dark mode ─────────────────────────
    Tailwind utilities read colors from CSS variables, so redefining the palette here makes every
    existing class (bg-white, text-slate-500, bg-red-50 …) adapt without touching the components.
-   Dark navy surfaces (base #0b1220, elevated #121b2e) with oxblood accents. */
+   Neutral iOS dark (base #000, elevated #1c1c1e) with oxblood accents. */
 .dark {
-  --color-canvas: #0b1220;
-  --color-white: #121b2e;   /* "white" = elevated surface */
+  --color-canvas: #000000;
+  --color-white: #1c1c1e;   /* "white" = elevated surface */
   --color-black: #ffffff;   /* black/[x] tints become light tints */
 
-  --color-slate-50: #18233a;  --color-slate-100: #1e2a44; --color-slate-200: #2a3753;
-  --color-slate-300: #3a4866; --color-slate-400: #6b7a99; --color-slate-500: #8b98b3;
-  --color-slate-600: #aab5cb; --color-slate-700: #cbd3e1; --color-slate-800: #e1e6ef;
-  --color-slate-900: #f1f4f9;
+  --color-slate-50: #242426;  --color-slate-100: #2c2c2e; --color-slate-200: #3a3a3c;
+  --color-slate-300: #48484a; --color-slate-400: #757578; --color-slate-500: #98989d;
+  --color-slate-600: #aeaeb2; --color-slate-700: #d1d1d6; --color-slate-800: #e5e5ea;
+  --color-slate-900: #f5f5f7;
 
   --color-brand-50: #251719;  --color-brand-100: #331c1f; --color-brand-200: #4a2428;
   --color-brand-500: #a34148; --color-brand-600: #8a3138; --color-brand-700: #e2a7a8; --color-brand-800: #efc8c8;
@@ -225,18 +236,18 @@
   --color-violet-50: #241a3d;  --color-violet-700: #c4b5fd;
   --color-rose-100: #3a1a24;   --color-rose-700: #fda4af;
 
-  --hairline: rgb(255 255 255 / 0.08);
-  --hairline-strong: rgb(255 255 255 / 0.14);
+  --hairline: rgb(84 84 88 / 0.5);
+  --hairline-strong: rgb(84 84 88 / 0.7);
   --hairline-hover: rgb(255 255 255 / 0.3);
   --shadow-soft: rgb(0 0 0 / 0.3);
   --skeleton-a: rgb(255 255 255 / 0.05);
   --skeleton-b: rgb(255 255 255 / 0.1);
   --overlay: rgb(0 0 0 / 0.55);
-  --material: rgb(18 27 46 / 0.72);
-  --thumb: #34425f;
+  --material: rgb(28 28 30 / 0.8);
+  --thumb: #636366;
 }
 .dark .btn-primary:hover:not(:disabled) { background-color: #9a3a41; }
-.dark .input { background-color: #18233a; }
+.dark .input { background-color: #2c2c2e; }
 .dark .btn-outline { background-color: var(--color-slate-100); }
 .dark .btn-soft { background-color: var(--color-slate-200); color: var(--color-slate-900); box-shadow: 0 0 0 1px var(--hairline-strong); }
 .dark .btn-soft:hover:not(:disabled) { background-color: var(--color-slate-300); }

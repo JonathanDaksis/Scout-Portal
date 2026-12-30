@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from 'react'
+import { useMemo, useRef, useState, type FormEvent } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { useT } from '../i18n'
@@ -12,7 +12,7 @@ import type { ScoreEntry } from '../lib/types'
 import { Empty, Field, Loading, Modal, PointsBadge } from '../components/ui'
 import { PointsInput } from '../components/PointsInput'
 import { toast, toastError } from '../components/toast'
-import { BackIcon, CheckIcon, LockIcon, PlusIcon, XIcon } from '../components/icons'
+import { BackIcon, CheckIcon, LockIcon, PlusIcon, SearchIcon, XIcon } from '../components/icons'
 
 /** A column on the sheet: either a permanent parameter or this meeting's weekly one. */
 interface Column {
@@ -46,6 +46,10 @@ export default function MeetingSheet() {
   const [search, setSearch] = useState('')
   const [pending, setPending] = useState<Set<string>>(new Set())
   const [addingWeekly, setAddingWeekly] = useState(false)
+  const [focusId, setFocusId] = useState<string | null>(null)   // phone: the scout being ticked
+  const [listOpen, setListOpen] = useState(false)
+  const inflight = useRef(0)
+  const swipe = useRef<{ x: number; y: number } | null>(null)
 
   const meeting = meetingData?.meeting
   const entriesKey = [...keys.entries, 'meeting', id]
@@ -74,6 +78,8 @@ export default function MeetingSheet() {
   }, [children, meeting?.section_id, search])
 
   const patrolName = new Map((patrols ?? []).map((p) => [p.id, p.name]))
+  const focusIdx = Math.max(0, kids.findIndex((c) => c.id === focusId))
+  const focusKid = kids[focusIdx]
   const canChange = (createdBy: string) => isAdmin || createdBy === profile?.id
   const childName = (childId: string) => children?.find((c) => c.id === childId)?.full_name ?? ''
 
@@ -85,6 +91,12 @@ export default function MeetingSheet() {
     invalidateScores(qc)
   }
 
+  /** Writes straight to the cache without refetching (a refetch mid-request would flip the switch back). */
+  const patchCache = (fn: (list: ScoreEntry[]) => ScoreEntry[]) => {
+    qc.cancelQueries({ queryKey: entriesKey })
+    qc.setQueryData<ScoreEntry[]>(entriesKey, (old) => fn(old ?? []))
+  }
+
   const tickRow = (childId: string, col: Column): Partial<ScoreEntry> => ({
     child_id: childId,
     meeting_id: id,
@@ -92,6 +104,7 @@ export default function MeetingSheet() {
     [col.weekly ? 'meeting_parameter_id' : 'parameter_id']: col.id,
   })
 
+  /** Optimistic: the switch flips and the totals update at once; the request runs behind it and is rolled back on failure. */
   const toggle = async (childId: string, col: Column) => {
     const k = cellKey(childId, col.key)
     if (pending.has(k)) return
@@ -100,22 +113,37 @@ export default function MeetingSheet() {
       return toast(t('tickedBy', { name: names.get(existing.created_by) ?? '' }), 'error')
     }
     setPending((s) => new Set(s).add(k))
-    try {
-      if (existing) {
-        await api.del(`/entries/${existing.id}`)
-        setCache((list) => list.filter((e) => e.id !== existing.id))
-        toast(t('toastUnticked', { param: col.label, name: childName(childId) }), 'info', { id: 'tick' })
-      } else {
-        const created = await api.post<ScoreEntry>('/entries', tickRow(childId, col))
-        setCache((list) => [...list, created])
-        toast(t('toastTicked', { param: col.label, name: childName(childId) }), 'ok', { id: 'tick' })
-      }
-    } catch (err) {
-      toastError(err)
-      qc.invalidateQueries({ queryKey: entriesKey })
-    } finally {
+    inflight.current++
+    const done = () => {
       setPending((s) => { const n = new Set(s); n.delete(k); return n })
+      // Refresh from the server only when nothing is still in flight, so a refetch can't overwrite a tick that isn't saved yet.
+      if (--inflight.current === 0) invalidateScores(qc)
     }
+    if (existing) {
+      patchCache((list) => list.filter((e) => e.id !== existing.id))
+      toast(t('toastUnticked', { param: col.label, name: childName(childId) }), 'info', { id: 'tick' })
+      try {
+        await api.del(`/entries/${existing.id}`)
+      } catch (err) {
+        patchCache((list) => [...list, existing])
+        toastError(err)
+      } finally { done() }
+      return
+    }
+    const now = new Date().toISOString()
+    const temp = {
+      ...tickRow(childId, col), id: `tmp-${k}`, season_id: meeting.season_id, category_id: null, stars: null,
+      points: col.points, reason: null, created_by: profile?.id ?? '', created_at: now, updated_at: now,
+    } as ScoreEntry
+    patchCache((list) => [...list, temp])
+    toast(t('toastTicked', { param: col.label, name: childName(childId) }), 'ok', { id: 'tick' })
+    try {
+      const created = await api.post<ScoreEntry>('/entries', tickRow(childId, col))
+      patchCache((list) => list.map((e) => (e.id === temp.id ? created : e)))
+    } catch (err) {
+      patchCache((list) => list.filter((e) => e.id !== temp.id))
+      toastError(err)
+    } finally { done() }
   }
 
   const tickAll = async (col: Column) => {
@@ -161,14 +189,14 @@ export default function MeetingSheet() {
     const entry = cells.get(k)
     const locked = entry && !canChange(entry.created_by)
     return (
-      <button type="button" onClick={() => toggle(childId, col)} disabled={pending.has(k)}
+      <button type="button" onClick={() => toggle(childId, col)} 
         title={entry ? t('tickedBy', { name: names.get(entry.created_by) ?? '' }) : undefined}
         aria-pressed={Boolean(entry)} aria-label={col.label}
         className={`pressable flex size-10 items-center justify-center rounded-xl transition-[background-color,box-shadow,opacity] duration-200 ${
           entry
             ? locked ? 'bg-brand-100 text-brand-700' : 'bg-brand-600 text-on-accent shadow-sm shadow-brand-700/30'
             : 'bg-white shadow-[inset_0_0_0_1.5px_var(--hairline-strong)] hover:shadow-[inset_0_0_0_1.5px_var(--hairline-hover)]'
-        } ${pending.has(k) ? 'opacity-60' : ''}`}>
+        }`}>
         {entry && <span key={entry.id} className="check-pop">{locked ? <LockIcon size={16} /> : <CheckIcon size={20} />}</span>}
       </button>
     )
@@ -190,23 +218,25 @@ export default function MeetingSheet() {
   return (
     <>
       <div className="mb-4">
-        <button onClick={() => navigate('/meetings')} className="pressable -ms-1 inline-flex items-center gap-0.5 text-sm font-medium text-brand-700"><BackIcon size={18} className="rtl:-scale-x-100" />{t('meetingsTitle')}</button>
-        <div className="mt-2 flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h1 className="text-[28px] font-bold leading-tight tracking-tight">{fmtDate(meeting.date)}</h1>
-            <p className="text-slate-500">
+        <button onClick={() => navigate('/meetings')} className="pressable -ms-1 inline-flex min-h-9 items-center gap-0.5 text-[17px] text-brand-700"><BackIcon size={20} className="rtl:-scale-x-100" />{t('meetingsTitle')}</button>
+        <div className="mt-1 flex flex-wrap items-end justify-between gap-x-3 gap-y-3">
+          <div className="min-w-0">
+            <h1 className="text-[34px] font-bold leading-[1.1] tracking-[-0.03em]">{fmtDate(meeting.date)}</h1>
+            <p className="mt-1 text-[15px] text-slate-500">
               {pick(sections?.find((s) => s.id === meeting.section_id))}
               {meeting.title && ` · ${meeting.title}`} · {names.get(meeting.created_by)}
             </p>
           </div>
-          <div className="flex gap-2">
-            <button className="btn btn-outline" onClick={() => setAddingWeekly(true)}><PlusIcon size={16} />{t('addWeeklyParam')}</button>
-            {canChange(meeting.created_by) && <button className="btn btn-danger" onClick={deleteMeeting}>{t('deleteMeeting')}</button>}
-          </div>
+          <button className="btn btn-outline" onClick={() => setAddingWeekly(true)}><PlusIcon size={16} />{t('addWeeklyParam')}</button>
         </div>
       </div>
 
-      <input type="search" className="input mb-4 max-w-xs" placeholder={t('search')} value={search} onChange={(e) => setSearch(e.target.value)} />
+      <div className="mb-3 hidden md:block">
+        <div className="relative max-w-xs">
+          <SearchIcon size={18} className="pointer-events-none absolute start-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+          <input type="search" className="input ps-10" placeholder={t('search')} value={search} onChange={(e) => setSearch(e.target.value)} />
+        </div>
+      </div>
 
       {!entries ? <Loading /> : kids.length === 0 ? <Empty text={search ? undefined : t('noChildrenInSection')} /> : (
         <>
@@ -235,47 +265,105 @@ export default function MeetingSheet() {
             </table>
           </div>
 
-          {/* Phone: one card per child */}
-          <div className="stagger space-y-2 md:hidden">
-            <div className="flex gap-2 overflow-x-auto pb-1">
-              {columns.map((col) => (
-                <button key={col.key} className="btn btn-outline shrink-0 py-1 text-xs" onClick={() => tickAll(col)}>
-                  {t('tickAll')}: {col.label}
-                </button>
-              ))}
-            </div>
-            {kids.map((c) => (
-              <div key={c.id} className="card p-3">
-                <div className="mb-2 flex items-center justify-between gap-2">
-                  <div className="min-w-0">
-                    <p className="truncate font-medium">{c.full_name}</p>
-                    {c.patrol_id && <p className="text-xs text-slate-500">{patrolName.get(c.patrol_id)}</p>}
+          {/* Phone: one scout at a time, every parameter as a switch row */}
+          {focusKid && (() => {
+            const go = (d: number) => {
+              const n = kids[focusIdx + d]
+              if (n) setFocusId(n.id)
+            }
+            const tickedCount = (id: string) => columns.filter((col) => cells.has(cellKey(id, col.key))).length
+            const rtl = document.documentElement.dir === 'rtl'
+            return (
+              <div className="md:hidden"
+                onTouchStart={(e) => { swipe.current = { x: e.touches[0].clientX, y: e.touches[0].clientY } }}
+                onTouchEnd={(e) => {
+                  const st = swipe.current
+                  swipe.current = null
+                  if (!st) return
+                  const dx = e.changedTouches[0].clientX - st.x
+                  const dy = e.changedTouches[0].clientY - st.y
+                  if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 1.6) go((dx < 0) !== rtl ? 1 : -1)
+                }}>
+                <div className="mb-3 flex items-center justify-between gap-3 px-1">
+                  <p className="text-[15px] text-slate-500" dir="ltr">{focusIdx + 1} / {kids.length}</p>
+                  <button className="btn btn-soft btn-sm" onClick={() => setListOpen(true)}>{t('navChildren')}</button>
+                </div>
+
+                <div key={focusKid.id} className="page-enter">
+                  <div className="mb-3 flex items-start justify-between gap-3 px-1">
+                    <div className="min-w-0">
+                      <h2 className="text-[24px] font-bold leading-tight tracking-[-0.02em]">{focusKid.full_name}</h2>
+                      {focusKid.patrol_id && <p className="text-[15px] text-slate-500">{patrolName.get(focusKid.patrol_id)}</p>}
+                    </div>
+                    <PointsBadge points={childTotal(focusKid.id)} />
                   </div>
-                  <PointsBadge points={childTotal(c.id)} />
+
+                  <ul className="card list overflow-hidden">
+                    {columns.map((col) => {
+                      const k = cellKey(focusKid.id, col.key)
+                      const entry = cells.get(k)
+                      const locked = entry && !canChange(entry.created_by)
+                      return (
+                        <li key={col.key}>
+                          <button type="button" role="switch" aria-checked={Boolean(entry)} onClick={() => toggle(focusKid.id, col)}
+                            className={`row min-h-14 w-full text-start`}>
+                            <span className="min-w-0 flex-1">
+                              <span className={`block truncate text-[17px] ${col.weekly ? 'text-violet-700' : ''}`}>{col.label}</span>
+                              {locked && <span className="flex items-center gap-1 text-[12px] text-slate-500"><LockIcon size={12} />{names.get(entry.created_by)}</span>}
+                            </span>
+                            <span className={`text-[15px] font-medium tabular-nums transition-colors duration-200 ${
+                              !entry ? 'text-slate-500' : col.points < 0 ? 'text-red-600' : col.points > 0 ? 'text-emerald-600' : 'text-slate-500'}`} dir="ltr">{formatPoints(col.points)}</span>
+                            <span className={`relative inline-flex h-[31px] w-[51px] shrink-0 items-center rounded-full p-[2px] transition-colors duration-200 ${
+                              !entry ? 'bg-black/[0.12]'
+                                : col.points < 0 ? locked ? 'bg-[#ff3b30]/45' : 'bg-[#ff3b30]'
+                                : locked ? 'bg-[#34c759]/45' : 'bg-[#34c759]'}`}>
+                              <span className={`size-[27px] rounded-full bg-[#fff] shadow-[0_2px_6px_rgb(0_0_0/0.2)] transition-transform duration-300 ease-[var(--ease-out)] ${
+                                entry ? 'translate-x-5 rtl:-translate-x-5' : ''}`} />
+                            </span>
+                          </button>
+                        </li>
+                      )
+                    })}
+                  </ul>
                 </div>
-                <div className="flex flex-wrap gap-2">
-                  {columns.map((col) => {
-                    const k = cellKey(c.id, col.key)
-                    const entry = cells.get(k)
-                    const locked = entry && !canChange(entry.created_by)
-                    return (
-                      <button key={col.key} type="button" onClick={() => toggle(c.id, col)} disabled={pending.has(k)}
-                        aria-pressed={Boolean(entry)}
-                        className={`pressable inline-flex items-center gap-1 rounded-full px-3.5 py-2 text-sm font-medium transition-[background-color,color,box-shadow,opacity] duration-200 ${
-                          entry
-                            ? locked ? 'bg-brand-100 text-brand-700' : 'bg-brand-600 text-on-accent shadow-sm shadow-brand-700/30'
-                            : col.weekly ? 'bg-white text-violet-700 shadow-[inset_0_0_0_1px_rgb(139_92_246/0.45)]' : 'bg-white text-slate-700 shadow-[inset_0_0_0_1px_var(--hairline-strong)]'
-                        } ${pending.has(k) ? 'opacity-60' : ''}`}>
-                        {entry && <span key={entry.id} className="check-pop">{locked ? <LockIcon size={14} /> : <CheckIcon size={15} />}</span>}
-                        {col.label}
-                      </button>
-                    )
-                  })}
+
+                <div className="mt-4 grid grid-cols-2 gap-3">
+                  <button className="btn btn-outline" onClick={() => go(-1)} disabled={focusIdx === 0}>
+                    <BackIcon size={18} className="rtl:-scale-x-100" />{t('previous')}
+                  </button>
+                  <button className="btn btn-primary" onClick={() => go(1)} disabled={focusIdx === kids.length - 1}>
+                    {t('next')}<BackIcon size={18} className="-scale-x-100 rtl:scale-x-100" />
+                  </button>
                 </div>
+
+                {listOpen && (
+                  <Modal title={t('navChildren')} onClose={() => setListOpen(false)}>
+                    <input type="search" className="input mb-3" placeholder={t('search')} value={search} onChange={(e) => setSearch(e.target.value)} />
+                    <ul className="list overflow-hidden rounded-[14px] bg-slate-50">
+                      {kids.map((c) => (
+                        <li key={c.id}>
+                          <button type="button" className="row w-full text-start" onClick={() => { setFocusId(c.id); setListOpen(false) }}>
+                            <span className="min-w-0 flex-1">
+                              <span className={`block truncate text-[16px] ${c.id === focusKid.id ? 'font-semibold text-brand-700' : 'font-medium'}`}>{c.full_name}</span>
+                              <span className="block text-[13px] text-slate-500" dir="ltr">{tickedCount(c.id)} / {columns.length}</span>
+                            </span>
+                            <PointsBadge points={childTotal(c.id)} />
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </Modal>
+                )}
               </div>
-            ))}
-          </div>
+            )
+          })()}
         </>
+      )}
+
+      {canChange(meeting.created_by) && (
+        <div className="mt-8 flex justify-center">
+          <button className="btn btn-danger" onClick={deleteMeeting}>{t('deleteMeeting')}</button>
+        </div>
       )}
 
       {addingWeekly && <WeeklyParamModal meetingId={id} onClose={() => setAddingWeekly(false)} />}

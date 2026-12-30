@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { useT } from '../i18n'
 import type { Section } from '../lib/types'
 import { formatPoints } from '../lib/scoring'
-import { StarIcon, XIcon } from './icons'
+import { SearchIcon, StarIcon, XIcon } from './icons'
 
 // ───────────────────────── Modal / Sheet ─────────────────────────
 //
@@ -82,7 +82,7 @@ export function Modal({ title, onClose, children }: { title: string; onClose: ()
     <div ref={rootRef} className="fixed inset-0 z-40 flex items-end justify-center sm:items-center sm:p-4">
       <div data-overlay className="overlay-enter absolute inset-0 bg-[var(--overlay)]" onMouseDown={onClose} />
       <div ref={panelRef} data-panel role="dialog" aria-modal="true" aria-label={title}
-        className="panel-enter relative flex max-h-[92dvh] w-full flex-col rounded-t-[22px] bg-white shadow-2xl sm:max-w-md sm:rounded-[22px]">
+        className="panel-enter relative flex max-h-[92dvh] w-full flex-col rounded-t-[26px] bg-white shadow-2xl sm:max-w-md sm:rounded-[22px]">
         <div className="touch-none select-none px-5 pt-2.5 sm:pt-5" onPointerDown={onPointerDown}
           onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}>
           <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-black/15 sm:hidden" aria-hidden />
@@ -178,12 +178,12 @@ export function SectionTabs({ sections, value, onChange, allowAll = false }: {
 
 export function PageHeader({ title, subtitle, children }: { title: string; subtitle?: ReactNode; children?: ReactNode }) {
   return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
-      <div>
-        <h1 className="text-[28px] font-bold leading-tight tracking-tight sm:text-[32px]">{title}</h1>
-        {subtitle && <p className="mt-0.5 text-slate-500">{subtitle}</p>}
+    <div className="mb-5 flex flex-wrap items-end justify-between gap-x-3 gap-y-3">
+      <div className="min-w-0">
+        <h1 className="text-[34px] font-bold leading-[1.1] tracking-[-0.03em]">{title}</h1>
+        {subtitle && <p className="mt-1 text-[15px] text-slate-500">{subtitle}</p>}
       </div>
-      {children && <div className="flex flex-wrap items-center gap-2">{children}</div>}
+      {children && <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">{children}</div>}
     </div>
   )
 }
@@ -201,7 +201,7 @@ export function Loading({ rows = 0 }: { rows?: number }) {
   const { t } = useT()
   if (rows) {
     return (
-      <div className="card divide-y divide-black/[0.05]" aria-busy="true" aria-label={t('loading')}>
+      <div className="card list" aria-busy="true" aria-label={t('loading')}>
         {Array.from({ length: rows }, (_, i) => (
           <div key={i} className="flex items-center gap-3 px-4 py-3.5">
             <div className="skeleton size-9 rounded-full" />
@@ -220,9 +220,9 @@ export function Loading({ rows = 0 }: { rows?: number }) {
 export function Empty({ text }: { text?: string }) {
   const { t } = useT()
   return (
-    <div className="page-enter card flex flex-col items-center gap-2 px-6 py-12 text-center">
-      <div className="text-3xl" aria-hidden>🏕️</div>
-      <p className="text-slate-500">{text ?? t('noResults')}</p>
+    <div className="page-enter flex flex-col items-center gap-3 px-6 py-16 text-center">
+      <span className="flex size-14 items-center justify-center rounded-full bg-slate-200/70 text-slate-500" aria-hidden><SearchIcon size={24} /></span>
+      <p className="max-w-xs text-[15px] text-slate-500">{text ?? t('noResults')}</p>
     </div>
   )
 }

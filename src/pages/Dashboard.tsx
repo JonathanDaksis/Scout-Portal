@@ -5,12 +5,10 @@ import { useAuth } from '../lib/auth'
 import {
   useAttendance, useChildren, useCurrentSeason, useLeaderboard, useMeetings, usePatrols, useProfileNames, useSections,
 } from '../lib/queries'
-import { attendancePct, rankRows } from '../lib/scoring'
+import { attendancePct } from '../lib/scoring'
 import type { Child } from '../lib/types'
 import { Loading } from '../components/ui'
-import {
-  AlertIcon, CakeIcon, CalendarIcon, ChartIcon, ChevronIcon, PlusIcon, TrophyIcon, UsersIcon,
-} from '../components/icons'
+import { CalendarIcon, ChevronIcon, PlusIcon } from '../components/icons'
 import { Avatar } from './Children'
 import { NewMeetingModal, today } from './Meetings'
 
@@ -88,130 +86,108 @@ export default function Dashboard() {
 
   return (
     <>
-      {/* Greeting */}
-      <div className="mb-6">
-        <h1 className="text-[28px] font-bold leading-tight tracking-tight sm:text-[32px]">{greeting}</h1>
-        <p className="mt-1 flex flex-wrap items-center gap-2 text-slate-500">
+      {/* Greeting: the page's large title */}
+      <header className="mb-5">
+        <h1 className="text-[34px] font-bold leading-[1.1] tracking-[-0.03em]">{greeting}</h1>
+        <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[15px] text-slate-500">
           <span>{now.toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long' })}</span>
-          <span className="chip bg-brand-50 text-brand-700">{season.name}</span>
+          <span aria-hidden>·</span>
+          <span>{season.name}</span>
         </p>
-      </div>
+      </header>
 
-      {/* Today */}
-      <section className="card mb-5 overflow-hidden">
-        <div className="flex flex-wrap items-center justify-between gap-3 px-5 pt-4 pb-3">
-          <h2 className="flex items-center gap-2 text-lg font-semibold"><CalendarIcon size={20} className="text-brand-700" />{t('today')}</h2>
-          <button className="btn btn-primary" onClick={() => setCreating(true)}><PlusIcon size={16} />{t('startMeeting')}</button>
+      {/* Today: the one primary action */}
+      <section className="mb-6" aria-labelledby="today-h">
+        <h2 id="today-h" className="group-title">{t('today')}</h2>
+        <div className="card overflow-hidden">
+          {todays.length === 0 ? (
+            <div className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="min-w-0">
+                <p className="text-[17px] font-semibold">{t('noMeetingToday')}</p>
+                <p className="mt-0.5 text-[15px] text-slate-500">{t('noMeetingTodayHint')}</p>
+              </div>
+              <button className="btn btn-primary shrink-0" onClick={() => setCreating(true)}><PlusIcon size={18} />{t('startMeeting')}</button>
+            </div>
+          ) : (
+            <>
+              <ul className="list stagger">
+                {todays.map((m) => (
+                  <li key={m.id}>
+                    <Link to={`/meetings/${m.id}`} className="row">
+                      <span className="flex size-10 shrink-0 items-center justify-center rounded-[10px] bg-brand-600 text-on-accent"><CalendarIcon size={20} /></span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-[17px] font-semibold">{sectionName(m.section_id)}{m.title && <span className="font-normal text-slate-500"> · {m.title}</span>}</span>
+                        <span className="block truncate text-[13px] text-slate-500">{names.get(m.created_by)}</span>
+                      </span>
+                      <span className="hidden text-[15px] font-medium text-brand-700 sm:inline">{t('openSheet')}</span>
+                      <ChevronIcon size={16} className="shrink-0 text-slate-400 rtl:-scale-x-100" />
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+              <button className="row w-full justify-center border-t text-[15px] font-semibold text-brand-700" style={{ borderColor: 'var(--hairline)' }}
+                onClick={() => setCreating(true)}><PlusIcon size={18} />{t('startMeeting')}</button>
+            </>
+          )}
         </div>
-        {todays.length === 0 ? (
-          <div className="px-5 pb-5">
-            <p className="font-medium">{t('noMeetingToday')}</p>
-            <p className="text-sm text-slate-500">{t('noMeetingTodayHint')}</p>
-          </div>
-        ) : (
-          <ul className="stagger divide-y divide-black/[0.05] border-t border-black/[0.05]">
-            {todays.map((m) => (
-              <li key={m.id}>
-                <Link to={`/meetings/${m.id}`} className="flex items-center gap-3 px-5 py-3.5 transition-colors hover:bg-black/[0.02]">
-                  <div className="min-w-0 flex-1">
-                    <p className="font-semibold">{sectionName(m.section_id)}{m.title && <span className="font-normal text-slate-500"> · {m.title}</span>}</p>
-                    <p className="text-sm text-slate-500">{names.get(m.created_by)}</p>
-                  </div>
-                  <span className="text-sm font-semibold text-brand-700">{t('openSheet')}</span>
-                  <ChevronIcon size={18} className="text-slate-300 rtl:-scale-x-100" />
-                </Link>
-              </li>
-            ))}
-          </ul>
-        )}
       </section>
 
-      {/* Stats */}
-      <div className="stagger mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat icon={<UsersIcon size={20} />} label={t('statScouts')} value={active.length}
-          detail={(sections ?? []).map((s) => `${pick(s)} ${active.filter((c) => c.section_id === s.id).length}`).join(' · ')} />
-        <Stat icon={<CalendarIcon size={20} />} label={t('statMeetings')} value={meetings?.length ?? '—'} />
-        <Stat icon={<ChartIcon size={20} />} label={t('statAttendance')} value={avgAttendance === null ? '—' : `${avgAttendance}%`} />
-        <Stat icon={<TrophyIcon size={20} />} label={t('statPoints')} value={pointsGiven.toLocaleString(locale)} />
-      </div>
+      {/* Season at a glance: one surface, four figures */}
+      <section className="mb-6" aria-label={season.name}>
+        <dl className="card grid grid-cols-2 overflow-hidden lg:grid-cols-4">
+          <Figure label={t('statScouts')} value={active.length}
+            detail={(sections ?? []).map((s) => `${pick(s)} ${active.filter((c) => c.section_id === s.id).length}`).join(' · ')} />
+          <Figure label={t('statMeetings')} value={meetings?.length ?? '—'} />
+          <Figure label={t('statAttendance')} value={avgAttendance === null ? '—' : `${avgAttendance}%`} />
+          <Figure label={t('statPoints')} value={pointsGiven.toLocaleString(locale)} />
+        </dl>
+      </section>
 
-      <div className="mb-5 grid grid-cols-1 gap-5 lg:grid-cols-2">
-        {/* Birthdays */}
-        <Panel title={t('birthdays')} icon={<CakeIcon size={18} />}>
-          {birthdays.length === 0 ? <p className="text-sm text-slate-500">{t('noBirthdays')}</p> : (
-            <ul className="stagger -mx-2 space-y-0.5">
-              {birthdays.map(({ child, next }) => (
-                <li key={child.id}>
-                  <Link to={`/children/${child.id}`} className="pressable flex items-center gap-3 rounded-xl px-2 py-1.5 hover:bg-black/[0.03]">
-                    <Avatar child={child} />
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-medium">{child.full_name}</p>
-                      <p className="truncate text-xs text-slate-500">{sectionName(child.section_id)} · {t('turnsAge', { n: next.age })}</p>
-                    </div>
-                    <span className={`chip ${next.days === 0 ? 'bg-brand-600 text-on-accent' : 'bg-slate-100 text-slate-600'}`}>
-                      {next.days === 0 && '🎉 '}{dayLabel(next.days, next.date)}
+      <div className="grid grid-cols-1 gap-x-6 lg:grid-cols-2 lg:items-start">
+        {/* Needs attention */}
+        {lowAttendance.length > 0 && (
+          <Group title={t('lowAttendance')} hint={t('lowAttendanceHint')}>
+            <ul className="list stagger">
+              {lowAttendance.map((r) => (
+                <li key={r.child_id}>
+                  <Link to={`/children/${r.child_id}`} className="row">
+                    <Avatar child={r.child} />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[16px] font-medium">{r.child.full_name}</span>
+                      <span className="block truncate text-[13px] text-slate-500">
+                        {sectionName(r.child.section_id)}{r.child.patrol_id && ` · ${patrolName.get(r.child.patrol_id) ?? ''}`}
+                      </span>
+                    </span>
+                    <span className="text-end">
+                      <span className="block text-[16px] font-semibold tabular-nums text-red-600">{r.pct}%</span>
+                      <span className="block text-[12px] text-slate-500" dir="ltr">{r.attended} / {r.held}</span>
                     </span>
                   </Link>
                 </li>
               ))}
             </ul>
-          )}
-        </Panel>
+          </Group>
+        )}
 
-        {/* Top scouts per section */}
-        <Panel title={t('topScouts')} icon={<TrophyIcon size={18} />} action={<Link to="/leaderboard" className="text-sm font-medium text-brand-700">{t('fullLeaderboard')}</Link>}>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            {(sections ?? []).map((s) => {
-              const top = rankRows((board ?? []).filter((r) => r.active && r.section_id === s.id)).slice(0, 3)
-              return (
-                <div key={s.id}>
-                  <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">{pick(s)}</p>
-                  {top.length === 0 ? <p className="text-sm text-slate-400">—</p> : (
-                    <ol className="stagger space-y-1">
-                      {top.map((r) => (
-                        <li key={r.child_id}>
-                          <Link to={`/children/${r.child_id}`} className="pressable -mx-2 flex items-center gap-2.5 rounded-xl px-2 py-1.5 hover:bg-black/[0.03]">
-                            <span className={`inline-flex size-6 shrink-0 items-center justify-center rounded-full text-[11px] font-bold text-on-accent ${
-                              r.rank === 1 ? 'bg-amber-400' : r.rank === 2 ? 'bg-slate-400' : 'bg-orange-400'}`}>{r.rank}</span>
-                            <span className="min-w-0 flex-1 truncate text-sm font-medium">{r.full_name}</span>
-                            <span className="text-sm font-bold tabular-nums" dir="ltr">{r.total}</span>
-                          </Link>
-                        </li>
-                      ))}
-                    </ol>
-                  )}
-                </div>
-              )
-            })}
-          </div>
-        </Panel>
-      </div>
-
-      <div className="grid grid-cols-1 gap-5">
-        {/* Low attendance */}
-        <Panel title={t('lowAttendance')} icon={<AlertIcon size={18} />} subtitle={t('lowAttendanceHint')}>
-          {lowAttendance.length === 0 ? <p className="text-sm text-slate-500">{t('allAttending')}</p> : (
-            <ul className="stagger -mx-2 space-y-0.5">
-              {lowAttendance.map((r) => (
-                <li key={r.child_id}>
-                  <Link to={`/children/${r.child_id}`} className="pressable flex items-center gap-3 rounded-xl px-2 py-1.5 hover:bg-black/[0.03]">
-                    <Avatar child={r.child} />
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-medium">{r.child.full_name}</p>
-                      <p className="truncate text-xs text-slate-500">
-                        {sectionName(r.child.section_id)}{r.child.patrol_id && ` · ${patrolName.get(r.child.patrol_id) ?? ''}`}
-                      </p>
-                    </div>
-                    <div className="w-20 text-end">
-                      <p className="text-sm font-bold tabular-nums text-red-600">{r.pct}%</p>
-                      <p className="text-[11px] text-slate-400" dir="ltr">{r.attended} / {r.held}</p>
-                    </div>
+        {/* Birthdays: only when there are any this week */}
+        {birthdays.length > 0 && (
+          <Group title={t('birthdays')}>
+            <ul className="list stagger">
+              {birthdays.map(({ child, next }) => (
+                <li key={child.id}>
+                  <Link to={`/children/${child.id}`} className="row">
+                    <Avatar child={child} />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[16px] font-medium">{child.full_name}</span>
+                      <span className="block truncate text-[13px] text-slate-500">{sectionName(child.section_id)} · {t('turnsAge', { n: next.age })}</span>
+                    </span>
+                    <span className={`chip ${next.days === 0 ? 'bg-brand-600 text-on-accent' : 'bg-slate-100 text-slate-600'}`}>{dayLabel(next.days, next.date)}</span>
                   </Link>
                 </li>
               ))}
             </ul>
-          )}
-        </Panel>
+          </Group>
+        )}
       </div>
 
       {creating && sections && <NewMeetingModal defaultSection={sections[0]?.id} onClose={() => setCreating(false)} />}
@@ -219,30 +195,28 @@ export default function Dashboard() {
   )
 }
 
-function Stat({ icon, label, value, detail }: { icon: ReactNode; label: string; value: ReactNode; detail?: string }) {
+/** One figure in the season summary. Dividers come from the grid gap showing the hairline colour. */
+function Figure({ label, value, detail }: { label: string; value: ReactNode; detail?: string }) {
   return (
-    <div className="card p-4">
-      <span className="mb-3 flex size-9 items-center justify-center rounded-xl bg-brand-50 text-brand-700">{icon}</span>
-      <p className="text-[26px] font-bold leading-none tracking-tight tabular-nums">{value}</p>
-      <p className="mt-1.5 text-sm text-slate-500">{label}</p>
-      {detail && <p className="mt-0.5 truncate text-xs text-slate-400">{detail}</p>}
+    <div className="min-w-0 border-b border-e px-4 py-3.5 [&:nth-child(2n)]:border-e-0 lg:[&:nth-child(2n)]:border-e lg:last:border-e-0 [&:nth-last-child(-n+2)]:border-b-0 lg:border-b-0"
+      style={{ borderColor: 'var(--hairline)' }}>
+      <dt className="text-[13px] text-slate-500">{label}</dt>
+      <dd className="mt-0.5 text-[26px] font-semibold leading-tight tracking-tight tabular-nums">{value}</dd>
+      {detail && <p className="truncate text-[12px] text-slate-500">{detail}</p>}
     </div>
   )
 }
 
-function Panel({ title, subtitle, icon, action, children }: {
-  title: string; subtitle?: string; icon: ReactNode; action?: ReactNode; children: ReactNode
-}) {
+/** A titled inset-grouped block: small caption above, one white surface below. */
+function Group({ title, hint, action, children }: { title: string; hint?: string; action?: ReactNode; children: ReactNode }) {
   return (
-    <section className="card min-w-0 p-5">
-      <div className="mb-3 flex items-start justify-between gap-3">
-        <div>
-          <h2 className="flex items-center gap-2 font-semibold"><span className="text-brand-700">{icon}</span>{title}</h2>
-          {subtitle && <p className="mt-0.5 text-xs text-slate-500">{subtitle}</p>}
-        </div>
+    <section className="mb-6 min-w-0">
+      <div className="mb-1.5 flex items-baseline justify-between gap-3 px-4">
+        <h2 className="min-w-0 truncate text-[13px] font-medium text-slate-500">{title}</h2>
         {action}
       </div>
-      {children}
+      <div className="card overflow-hidden">{children}</div>
+      {hint && <p className="mt-1.5 px-4 text-[12px] text-slate-500">{hint}</p>}
     </section>
   )
 }

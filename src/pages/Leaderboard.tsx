@@ -43,7 +43,7 @@ export default function Leaderboard() {
       <PastSeasonNotice seasonId={seasonId} />
       <div className="mb-4 flex flex-wrap items-center gap-3">
         {sections && <SectionTabs sections={sections} value={activeSection} onChange={setSectionId} />}
-        <input type="search" className="input max-w-xs" placeholder={t('search')} value={search} onChange={(e) => setSearch(e.target.value)} />
+        <input type="search" className="input order-first basis-full sm:order-none sm:basis-auto sm:max-w-xs" placeholder={t('search')} value={search} onChange={(e) => setSearch(e.target.value)} />
       </div>
 
       {isLoading || !seasonId ? <Loading /> : visible.length === 0 ? <Empty /> : (

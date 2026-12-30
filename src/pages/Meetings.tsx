@@ -8,7 +8,7 @@ import type { Meeting } from '../lib/types'
 import { Empty, Field, Loading, Modal, PageHeader, SectionTabs } from '../components/ui'
 import { PastSeasonNotice, SeasonSelect } from '../components/SeasonSelect'
 import { toast, toastError } from '../components/toast'
-import { CalendarIcon, ChevronIcon, PlusIcon } from '../components/icons'
+import { ChevronIcon, PlusIcon } from '../components/icons'
 
 export const today = () => {
   const d = new Date()
@@ -37,16 +37,15 @@ export default function Meetings() {
       {sections && <div className="mb-4"><SectionTabs sections={sections} value={sectionId} onChange={setSectionId} allowAll /></div>}
 
       {isLoading || !seasonId ? <Loading /> : list.length === 0 ? <Empty /> : (
-        <ul key={sectionId ?? 'all'} className="stagger grid grid-cols-1 gap-2 sm:grid-cols-2">
+        <ul key={sectionId ?? 'all'} className="stagger card list overflow-hidden">
           {list.map((m) => (
             <li key={m.id}>
-              <Link to={`/meetings/${m.id}`} className="card flex items-center gap-3 p-4">
-                <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-700"><CalendarIcon size={20} /></span>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate font-semibold">{fmtDate(m.date)}{m.title && <span className="font-normal text-slate-600"> · {m.title}</span>}</p>
-                  <p className="text-sm text-slate-500">{sectionName.get(m.section_id)} · {names.get(m.created_by)}</p>
-                </div>
-                <ChevronIcon size={18} className="shrink-0 text-slate-300 rtl:-scale-x-100" />
+              <Link to={`/meetings/${m.id}`} className="row min-h-16">
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[17px] font-semibold">{fmtDate(m.date)}{m.title && <span className="font-normal text-slate-500"> · {m.title}</span>}</span>
+                  <span className="block truncate text-[13px] text-slate-500">{sectionName.get(m.section_id)} · {names.get(m.created_by)}</span>
+                </span>
+                <ChevronIcon size={16} className="shrink-0 text-slate-400 rtl:-scale-x-100" />
               </Link>
             </li>
           ))}

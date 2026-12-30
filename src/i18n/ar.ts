@@ -7,6 +7,9 @@ export const ar: Dict = {
 
   navDashboard: 'الرئيسية',
   menu: 'القائمة',
+  previous: 'السابق',
+  next: 'التالي',
+  navMore: 'المزيد',
   closeMenu: 'إغلاق القائمة',
   navLeaderboard: 'الترتيب',
   navChildren: 'الكشافة',

@@ -64,7 +64,7 @@ export default function Children() {
   const filtersOn = Boolean(patrolId || gender || grade || search)
   const sortHeader = (key: SortKey, label: DictKey, cls = '') => (
     <th className={cls}>
-      <button className={`inline-flex items-center gap-1 uppercase tracking-wide hover:text-slate-800 ${sort === key ? 'text-brand-700' : ''}`}
+      <button className={`inline-flex items-center gap-1 hover:text-slate-800 ${sort === key ? 'text-brand-700' : ''}`}
         onClick={() => set('sort', key === 'name' ? null : key)}>
         {t(label)}{sort === key && <span aria-hidden>↓</span>}
       </button>
@@ -77,25 +77,25 @@ export default function Children() {
         {isAdmin && <Link to="/admin?tab=children" className="btn btn-primary">{t('addChild')}</Link>}
       </PageHeader>
 
-      <div className="card mb-4 space-y-3 p-3">
+      <div className="mb-4 space-y-3">
         <div className="flex flex-wrap items-center gap-3">
           {sections && <SectionTabs sections={sections} value={sectionId} allowAll
             onChange={(id) => { const next = new URLSearchParams(params); if (id) next.set('section', id); else next.delete('section'); next.delete('patrol'); next.delete('grade'); setParams(next, { replace: true }) }} />}
-          <input className="input min-w-48 flex-1 sm:max-w-xs" placeholder={t('searchScouts')} value={search}
+          <input type="search" className="input order-first min-w-0 basis-full sm:order-none sm:basis-auto sm:max-w-xs sm:flex-1" placeholder={t('searchScouts')} value={search}
             onChange={(e) => set('q', e.target.value)} />
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <select className="input w-auto" value={grade} onChange={(e) => set('grade', e.target.value)} aria-label={t('grade')}>
+          <select className="input min-h-10 w-auto py-2 text-[15px]" value={grade} onChange={(e) => set('grade', e.target.value)} aria-label={t('grade')}>
             <option value="">{t('allGrades')}</option>
             {gradeOptions.map((g) => <option key={g} value={g}>{gradeLabel(g, lang)}</option>)}
           </select>
-          <select className="input w-auto" value={gender} onChange={(e) => set('gender', e.target.value)} aria-label={t('gender')}>
+          <select className="input min-h-10 w-auto py-2 text-[15px]" value={gender} onChange={(e) => set('gender', e.target.value)} aria-label={t('gender')}>
             <option value="">{t('allGenders')}</option>
             <option value="male">{t('male')}</option>
             <option value="female">{t('female')}</option>
           </select>
           {(patrols?.length ?? 0) > 0 && (
-            <select className="input w-auto" value={patrolId} onChange={(e) => set('patrol', e.target.value)} aria-label={t('patrol')}>
+            <select className="input min-h-10 w-auto py-2 text-[15px]" value={patrolId} onChange={(e) => set('patrol', e.target.value)} aria-label={t('patrol')}>
               <option value="">{t('allPatrols')}</option>
               <option value="none">{t('noPatrol')}</option>
               {patrolOptions.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
@@ -106,7 +106,7 @@ export default function Children() {
               {t('clearFilters')}
             </button>
           )}
-          <span className="ms-auto text-sm text-slate-500">{t('scoutCount', { n: list.length })}</span>
+          <span className="ms-auto text-[13px] text-slate-500">{t('scoutCount', { n: list.length })}</span>
         </div>
       </div>
 
