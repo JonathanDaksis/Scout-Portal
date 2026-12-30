@@ -46,6 +46,23 @@ export function CategoriesAdmin() {
   )
 }
 
+/** Whole-number field that lets you type a leading "-" (a number input drops it while it is still just "-"). */
+function IntInput({ value, onChange, allowNegative, className }: {
+  value: number; onChange: (v: number) => void; allowNegative: boolean; className?: string
+}) {
+  const [text, setText] = useState(String(value))
+  useEffect(() => { if (Number(text) !== value) setText(String(value)) }, [value]) // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <input className={className} dir="ltr" inputMode={allowNegative ? 'text' : 'numeric'} value={text}
+      onChange={(e) => {
+        const s = e.target.value.replace(/[\u2212\u2013]/g, '-')
+        if (!(allowNegative ? /^-?\d*$/ : /^\d*$/).test(s)) return
+        setText(s)
+        onChange(Number(s) || 0)
+      }} />
+  )
+}
+
 function SettingsEditor({ rows, table, valueField, valueLabel, hint, addLabel, queryKey, allowNegative }: EditorProps) {
   const { t } = useT()
   const qc = useQueryClient()
@@ -98,8 +115,7 @@ function SettingsEditor({ rows, table, valueField, valueLabel, hint, addLabel, q
               <tr key={r.id ?? `new-${i}`} className={r.active ? '' : 'opacity-60'}>
                 <td><input className="input min-w-32" dir="ltr" value={r.name_en} onChange={(e) => update(i, { name_en: e.target.value })} /></td>
                 <td><input className="input min-w-32" dir="rtl" value={r.name_ar} onChange={(e) => update(i, { name_ar: e.target.value })} /></td>
-                <td><input className="input" type="number" step={1} min={allowNegative ? undefined : 1} dir="ltr" value={r.value}
-                  onChange={(e) => update(i, { value: Math.trunc(Number(e.target.value)) })} /></td>
+                <td><IntInput className="input" allowNegative={allowNegative} value={r.value} onChange={(value) => update(i, { value })} /></td>
                 <td><input className="input" type="number" step={1} dir="ltr" value={r.sort}
                   onChange={(e) => update(i, { sort: Math.trunc(Number(e.target.value)) })} /></td>
                 <td className="text-center"><input type="checkbox" className="size-4" checked={r.active} onChange={(e) => update(i, { active: e.target.checked })} /></td>
