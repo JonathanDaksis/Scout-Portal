@@ -1,5 +1,5 @@
-import { useEffect, useLayoutEffect, useState } from 'react'
-import { NavLink, Outlet, useLocation, useNavigationType } from 'react-router-dom'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { NavLink, Outlet, useLocation, useNavigate, useNavigationType } from 'react-router-dom'
 import { useT } from '../i18n'
 import { useAuth } from '../lib/auth'
 import { api } from '../lib/api'
@@ -72,6 +72,7 @@ export function ThemeSwitch({ id, className = '' }: { id?: string; className?: s
 
 type Link = { to: string; key: DictKey; icon: typeof TrophyIcon }
 
+const MORE = '__more'
 const SIDEBAR_KEY = 'scout-sidebar-collapsed'
 
 /** Which top-level tab a path belongs to (so /children/123 keeps "Scouts" active). */
@@ -114,6 +115,17 @@ export default function Layout() {
   )
   const { containerRef, register, thumbStyle } = useSlidingThumb(current, [t('navLeaderboard'), links.length, collapsed], 'y')
   const firstName = profile?.full_name?.split(' ')[0] || t('navAccount')
+
+  // Phone tab bar: the pill follows the active tab, or the finger while scrubbing along the bar.
+  const navigate = useNavigate()
+  const [dragKey, setDragKey] = useState<string | null>(null)
+  const activeBarKey = moreActive ? MORE : current
+  const shownKey = dragKey ?? activeBarKey
+  const bar = useSlidingThumb(shownKey, [links.length, t('navMore')], 'x')
+  const barDrag = useBarScrub(bar.containerRef, setDragKey, (key) => {
+    if (key === MORE) setMenuOpen(true)
+    else if (key !== current) navigate(key)
+  })
 
   // Phone: the "More" sheet (Reports, Admin, Account, appearance, language, sign out).
   const [menuOpen, setMenuOpen] = useState(false)
@@ -195,27 +207,31 @@ export default function Layout() {
         </div>
       </main>
 
-      {/* Phone: iOS-style bottom tab bar. Four daily tabs plus "More". */}
+      {/* Phone: bottom tab bar with a sliding pill. Tap a tab, or press and drag along the bar to scrub between tabs. */}
       <nav aria-label={t('menu')} className="material fixed inset-x-0 bottom-0 z-30 border-t md:hidden"
         style={{ borderColor: 'var(--hairline)', paddingBottom: 'min(env(safe-area-inset-bottom), 12px)', paddingInline: 'env(safe-area-inset-left) env(safe-area-inset-right)' }}>
-        <ul className="mx-auto grid max-w-lg grid-cols-5">
+        <ul ref={bar.containerRef as unknown as React.RefObject<HTMLUListElement>} className="relative mx-auto grid max-w-lg touch-pan-y select-none grid-cols-5 py-1" {...barDrag}>
+          {bar.thumbStyle && (
+            <span aria-hidden style={bar.thumbStyle}
+              className="slide-thumb pointer-events-none absolute inset-y-1 left-0 rounded-[14px] bg-brand-600/12" />
+          )}
           {tabs.map((l) => {
-            const active = current === l.to
+            const on = shownKey === l.to
             const Icon = l.icon
             return (
               <li key={l.to}>
-                <NavLink to={l.to} end={l.to === '/'} aria-current={active ? 'page' : undefined}
-                  className={`pressable flex h-[46px] flex-col items-center justify-center gap-px text-[10px] font-medium ${active ? 'text-brand-700' : 'text-slate-500'}`}>
-                  <span key={active ? 'on' : 'off'} className={active ? 'tab-settle' : 'inline-flex'}><Icon size={22} strokeWidth={active ? 2.1 : 1.6} /></span>
+                <NavLink to={l.to} end={l.to === '/'} ref={bar.register(l.to)} aria-current={current === l.to ? 'page' : undefined} draggable={false}
+                  className={`pressable relative z-10 flex h-[42px] flex-col items-center justify-center gap-px text-[10px] font-medium transition-colors duration-200 ${on ? 'text-brand-700' : 'text-slate-500'}`}>
+                  <span key={current === l.to ? 'on' : 'off'} className={current === l.to ? 'tab-settle' : 'inline-flex'}><Icon size={22} strokeWidth={on ? 2.1 : 1.6} /></span>
                   <span className="max-w-full truncate px-1">{t(l.key)}</span>
                 </NavLink>
               </li>
             )
           })}
           <li>
-            <button type="button" onClick={() => setMenuOpen(true)} aria-haspopup="dialog" aria-expanded={menuOpen}
-              className={`pressable flex h-[46px] w-full flex-col items-center justify-center gap-px text-[10px] font-medium ${moreActive ? 'text-brand-700' : 'text-slate-500'}`}>
-              <span className="relative inline-flex"><MenuIcon size={22} strokeWidth={moreActive ? 2.1 : 1.6} />{badge('/admin')}</span>
+            <button type="button" ref={bar.register(MORE)} onClick={() => setMenuOpen(true)} aria-haspopup="dialog" aria-expanded={menuOpen}
+              className={`pressable relative z-10 flex h-[42px] w-full flex-col items-center justify-center gap-px text-[10px] font-medium transition-colors duration-200 ${shownKey === MORE ? 'text-brand-700' : 'text-slate-500'}`}>
+              <span className="relative inline-flex"><MenuIcon size={22} strokeWidth={shownKey === MORE ? 2.1 : 1.6} />{badge('/admin')}</span>
               <span>{t('navMore')}</span>
             </button>
           </li>
@@ -269,4 +285,53 @@ export default function Layout() {
       )}
     </div>
   )
+}
+
+/**
+ * Press and drag along the phone tab bar: the pill follows the finger tab by tab (a small hysteresis keeps plain taps
+ * as taps), and the tab under the finger opens when it lets go. Registered tabs are found by position, not by id.
+ */
+function useBarScrub(
+  containerRef: React.RefObject<HTMLDivElement | null>,
+  setKey: (key: string | null) => void,
+  commit: (key: string) => void,
+) {
+  const s = useRef<{ x: number; id: number; dragging: boolean; key: string | null } | null>(null)
+  const justDragged = useRef(false)
+  const keyAt = (x: number) => {
+    const cells = containerRef.current?.querySelectorAll<HTMLElement>('li')
+    if (!cells) return null
+    for (const li of cells) {
+      const r = li.getBoundingClientRect()
+      if (x >= r.left && x <= r.right) {
+        const el = li.firstElementChild as HTMLElement | null
+        return el?.tagName === 'A' ? new URL((el as HTMLAnchorElement).href).pathname : MORE
+      }
+    }
+    return null
+  }
+  return {
+    onPointerDown: (e: React.PointerEvent) => { s.current = { x: e.clientX, id: e.pointerId, dragging: false, key: null }; justDragged.current = false },
+    onPointerMove: (e: React.PointerEvent) => {
+      const d = s.current
+      if (!d) return
+      if (!d.dragging) {
+        if (Math.abs(e.clientX - d.x) < 10) return
+        d.dragging = true
+        e.currentTarget.setPointerCapture(d.id)
+      }
+      const key = keyAt(e.clientX)
+      if (key && key !== d.key) { d.key = key; setKey(key) }
+    },
+    onPointerUp: () => {
+      const d = s.current
+      s.current = null
+      if (!d?.dragging) return
+      justDragged.current = true
+      setKey(null)
+      if (d.key) commit(d.key)
+    },
+    onPointerCancel: () => { s.current = null; setKey(null) },
+    onClickCapture: (e: React.MouseEvent) => { if (justDragged.current) { e.preventDefault(); e.stopPropagation(); justDragged.current = false } },
+  }
 }
