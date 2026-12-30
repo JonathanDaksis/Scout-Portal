@@ -280,6 +280,7 @@ export const en = {
   greetingMorning: 'Good morning, {name}',
   greetingAfternoon: 'Good afternoon, {name}',
   greetingEvening: 'Good evening, {name}',
+  greetingNight: 'Good night, {name}',
   today: 'Today',
   noMeetingToday: 'No meeting today yet.',
   noMeetingTodayHint: 'Start one to take attendance and give points.',
