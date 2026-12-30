@@ -188,7 +188,7 @@ export default function Layout() {
       </aside>
 
       <main style={{ paddingTop: 'max(1rem, env(safe-area-inset-top))' }}
-        className={`ps-[max(1rem,env(safe-area-inset-left))] pe-[max(1rem,env(safe-area-inset-right))] pb-[calc(6rem+env(safe-area-inset-bottom))] md:pe-0 md:!pt-8 md:pb-16 md:transition-[padding] md:duration-300 md:ease-[var(--ease-drawer)] motion-reduce:transition-none ${
+        className={`ps-[max(1rem,env(safe-area-inset-left))] pe-[max(1rem,env(safe-area-inset-right))] pb-[calc(5.5rem+min(env(safe-area-inset-bottom),12px))] md:pe-0 md:!pt-8 md:pb-16 md:transition-[padding] md:duration-300 md:ease-[var(--ease-drawer)] motion-reduce:transition-none ${
         collapsed ? 'md:ps-[76px]' : 'md:ps-60'}`}>
         <div key={location.pathname} className="page-enter mx-auto max-w-6xl md:px-8">
           <Outlet />
@@ -197,7 +197,7 @@ export default function Layout() {
 
       {/* Phone: iOS-style bottom tab bar. Four daily tabs plus "More". */}
       <nav aria-label={t('menu')} className="material fixed inset-x-0 bottom-0 z-30 border-t md:hidden"
-        style={{ borderColor: 'var(--hairline)', paddingBottom: 'env(safe-area-inset-bottom)', paddingInline: 'env(safe-area-inset-left) env(safe-area-inset-right)' }}>
+        style={{ borderColor: 'var(--hairline)', paddingBottom: 'min(env(safe-area-inset-bottom), 12px)', paddingInline: 'env(safe-area-inset-left) env(safe-area-inset-right)' }}>
         <ul className="mx-auto grid max-w-lg grid-cols-5">
           {tabs.map((l) => {
             const active = current === l.to
@@ -205,8 +205,8 @@ export default function Layout() {
             return (
               <li key={l.to}>
                 <NavLink to={l.to} end={l.to === '/'} aria-current={active ? 'page' : undefined}
-                  className={`pressable flex h-[52px] flex-col items-center justify-center gap-0.5 text-[11px] font-medium ${active ? 'text-brand-700' : 'text-slate-500'}`}>
-                  <span key={active ? 'on' : 'off'} className={active ? 'tab-settle' : 'inline-flex'}><Icon size={24} strokeWidth={active ? 2.1 : 1.6} /></span>
+                  className={`pressable flex h-[46px] flex-col items-center justify-center gap-px text-[10px] font-medium ${active ? 'text-brand-700' : 'text-slate-500'}`}>
+                  <span key={active ? 'on' : 'off'} className={active ? 'tab-settle' : 'inline-flex'}><Icon size={22} strokeWidth={active ? 2.1 : 1.6} /></span>
                   <span className="max-w-full truncate px-1">{t(l.key)}</span>
                 </NavLink>
               </li>
@@ -214,8 +214,8 @@ export default function Layout() {
           })}
           <li>
             <button type="button" onClick={() => setMenuOpen(true)} aria-haspopup="dialog" aria-expanded={menuOpen}
-              className={`pressable flex h-[52px] w-full flex-col items-center justify-center gap-0.5 text-[11px] font-medium ${moreActive ? 'text-brand-700' : 'text-slate-500'}`}>
-              <span className="relative inline-flex"><MenuIcon size={24} strokeWidth={moreActive ? 2.1 : 1.6} />{badge('/admin')}</span>
+              className={`pressable flex h-[46px] w-full flex-col items-center justify-center gap-px text-[10px] font-medium ${moreActive ? 'text-brand-700' : 'text-slate-500'}`}>
+              <span className="relative inline-flex"><MenuIcon size={22} strokeWidth={moreActive ? 2.1 : 1.6} />{badge('/admin')}</span>
               <span>{t('navMore')}</span>
             </button>
           </li>
