@@ -316,7 +316,7 @@ export const en = {
   recentMeetings: 'Recent meetings',
   seeAll: 'See all',
   lowAttendance: 'Low attendance',
-  lowAttendanceHint: 'Under 60% after 3 or more meetings',
+  lowAttendanceHint: 'Under 35% after 3 or more meetings',
   allAttending: 'Everyone is attending well.',
   birthdays: 'Birthdays this week',
   noBirthdays: 'No birthdays in the next 7 days.',

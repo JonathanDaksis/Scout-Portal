@@ -307,7 +307,7 @@ export const ar: Dict = {
   recentMeetings: 'آخر الاجتماعات',
   seeAll: 'عرض الكل',
   lowAttendance: 'حضور ضعيف',
-  lowAttendanceHint: 'أقل من ٦٠٪ بعد ٣ اجتماعات أو أكثر',
+  lowAttendanceHint: 'أقل من ٣٥٪ بعد ٣ اجتماعات أو أكثر',
   allAttending: 'الجميع يحضر بانتظام.',
   birthdays: 'أعياد ميلاد هذا الأسبوع',
   noBirthdays: 'لا توجد أعياد ميلاد في الأيام السبعة القادمة.',

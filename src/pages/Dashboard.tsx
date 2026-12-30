@@ -7,12 +7,13 @@ import {
 } from '../lib/queries'
 import { attendancePct } from '../lib/scoring'
 import type { Child } from '../lib/types'
-import { HERO_BG, Loading } from '../components/ui'
+import { HERO_BG, Loading, Modal } from '../components/ui'
 import { CakeIcon, CheckIcon, ChevronIcon, PlusIcon } from '../components/icons'
 import { Avatar } from './Children'
 import { NewMeetingModal, today } from './Meetings'
 
-const LOW_ATTENDANCE = 60
+const LOW_ATTENDANCE = 35   // flag scouts who attended under 35% of their group's meetings
+const LOW_PREVIEW = 3       // names shown on the dashboard; the rest open in a sheet
 const MIN_MEETINGS = 3
 
 /** Days until the next birthday (0 = today) and the age the scout turns. */
@@ -49,6 +50,7 @@ export default function Dashboard() {
   const { t, pick, lang } = useT()
   const { profile } = useAuth()
   const [creating, setCreating] = useState(false)
+  const [showAllLow, setShowAllLow] = useState(false)
   const [picked, setPicked] = useState<string | null>(null)
 
   const { data: season } = useCurrentSeason()
@@ -94,8 +96,7 @@ export default function Dashboard() {
     .map((a) => ({ child: childById.get(a.child_id), pct: attendancePct(a.held, a.attended), ...a }))
     .filter((r): r is typeof r & { child: Child; pct: number } =>
       Boolean(r.child?.active) && r.child?.section_id === groupId && r.held >= MIN_MEETINGS && r.pct !== null && r.pct < LOW_ATTENDANCE)
-    .sort((a, b) => a.pct - b.pct)
-    .slice(0, 5), [attendance, childById, groupId])
+    .sort((a, b) => a.pct - b.pct), [attendance, childById, groupId])
 
   const birthdays = useMemo(() => inGroup
     .map((c) => ({ child: c, next: c.birthdate ? nextBirthday(c.birthdate, now) : null }))
@@ -176,59 +177,88 @@ export default function Dashboard() {
         </div>
       </section>
 
-      <div className="lg:grid lg:grid-cols-2 lg:items-start lg:gap-x-6">
-        {/* Needs attention: attendance shown as bars */}
-        <section className="mb-6 min-w-0">
-          <h2 className="group-title">{t('lowAttendance')}</h2>
+      {/* Low attendance and birthdays side by side, on phones too */}
+      <div className="grid grid-cols-2 items-start gap-3 sm:gap-6">
+        <section className="min-w-0">
+          <h2 className="group-title px-1 sm:px-4">{t('lowAttendance')}</h2>
           {lowAttendance.length === 0 ? (
-            <div className="card flex items-center gap-3 p-4">
-              <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-emerald-700"><CheckIcon size={18} /></span>
-              <p className="text-[15px] text-slate-600">{t('allAttending')}</p>
+            <div className="card flex items-center gap-2.5 p-3">
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-emerald-700"><CheckIcon size={16} /></span>
+              <p className="min-w-0 text-[13px] leading-snug text-slate-600">{t('allAttending')}</p>
+            </div>
+          ) : (
+            <div className="card overflow-hidden">
+              <ul className="list">
+                {lowAttendance.slice(0, LOW_PREVIEW).map((r) => <LowRow key={r.child_id} r={r} compact />)}
+              </ul>
+              {lowAttendance.length > LOW_PREVIEW && (
+                <button onClick={() => setShowAllLow(true)}
+                  className="pressable flex min-h-11 w-full items-center justify-center gap-1 border-t text-[14px] font-semibold text-brand-700" style={{ borderColor: 'var(--hairline)' }}>
+                  {t('seeAll')} ({lowAttendance.length})<ChevronIcon size={14} className="rtl:-scale-x-100" />
+                </button>
+              )}
+            </div>
+          )}
+          <p className="mt-1.5 px-1 text-[11px] leading-snug text-slate-500 sm:px-4">{t('lowAttendanceHint')}</p>
+        </section>
+
+        <section className="min-w-0">
+          <h2 className="group-title px-1 sm:px-4">{t('birthdays')}</h2>
+          {birthdays.length === 0 ? (
+            <div className="card flex items-center gap-2.5 p-3">
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-500"><CakeIcon size={16} /></span>
+              <p className="min-w-0 text-[13px] leading-snug text-slate-600">{t('noBirthdays')}</p>
             </div>
           ) : (
             <ul className="card list overflow-hidden">
-              {lowAttendance.map((r) => (
-                <li key={r.child_id}>
-                  <Link to={`/children/${r.child_id}`} className="row min-h-16">
-                    <Avatar child={r.child} />
-                    <span className="min-w-0 flex-1">
-                      <span className="flex items-baseline justify-between gap-2">
-                        <span className="truncate text-[16px] font-medium">{r.child.full_name}</span>
-                        <span className="shrink-0 text-[15px] font-semibold tabular-nums text-red-600">{r.pct}%</span>
-                      </span>
-                      <span className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-slate-200"><span className="block h-full rounded-full bg-red-500" style={{ width: `${r.pct}%` }} /></span>
-                      <span className="mt-1 block text-[12px] text-slate-500" dir="ltr">{r.attended} / {r.held}</span>
+              {birthdays.map(({ child, next }) => (
+                <li key={child.id}>
+                  <Link to={`/children/${child.id}`} className="row min-h-14 gap-2.5 px-3">
+                    <span className={`flex size-8 shrink-0 items-center justify-center rounded-full ${next.days === 0 ? 'bg-brand-600 text-on-accent' : 'bg-brand-600/10 text-brand-700'}`}>
+                      <CakeIcon size={16} />
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block truncate text-[14px] font-semibold">{child.full_name.split(/\s+/)[0]}</span>
+                      <span className={`block truncate text-[12px] ${next.days === 0 ? 'font-semibold text-brand-700' : 'text-slate-500'}`}>{dayLabel(next.days, next.date)} · {next.age}</span>
                     </span>
                   </Link>
                 </li>
               ))}
             </ul>
           )}
-          <p className="mt-1.5 px-4 text-[12px] text-slate-500">{t('lowAttendanceHint')}</p>
         </section>
-
-        {/* Birthdays: pills, not another list */}
-        {birthdays.length > 0 && (
-          <section className="mb-6 min-w-0">
-            <h2 className="group-title">{t('birthdays')}</h2>
-            <ul className="flex flex-wrap gap-2">
-              {birthdays.map(({ child, next }) => (
-                <li key={child.id}>
-                  <Link to={`/children/${child.id}`}
-                    className={`pressable flex min-h-11 items-center gap-2 rounded-full py-1.5 ps-3 pe-4 text-[15px] ${next.days === 0 ? 'bg-brand-600 text-on-accent' : 'bg-white text-slate-900'}`}>
-                    <CakeIcon size={18} className={next.days === 0 ? '' : 'text-brand-700'} />
-                    <span className="font-medium">{child.full_name.split(/\s+/)[0]}</span>
-                    <span className={`text-[13px] ${next.days === 0 ? 'opacity-85' : 'text-slate-500'}`}>{dayLabel(next.days, next.date)} · {next.age}</span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
       </div>
+
+      {showAllLow && (
+        <Modal title={`${t('lowAttendance')} · ${groupName}`} onClose={() => setShowAllLow(false)}>
+          <p className="mb-3 text-[13px] text-slate-500">{t('lowAttendanceHint')}</p>
+          <ul className="card list overflow-hidden">
+            {lowAttendance.map((r) => <LowRow key={r.child_id} r={r} />)}
+          </ul>
+        </Modal>
+      )}
 
       {creating && sections && <NewMeetingModal defaultSection={groupId} onClose={() => setCreating(false)} />}
     </>
+  )
+}
+
+/** One scout with low attendance: name, % and a red bar. Compact = the half-width dashboard column. */
+function LowRow({ r, compact = false }: { r: { child_id: string; child: Child; pct: number; attended: number; held: number }; compact?: boolean }) {
+  return (
+    <li>
+      <Link to={`/children/${r.child_id}`} className={`row ${compact ? 'min-h-14 px-3' : 'min-h-16'}`}>
+        {!compact && <Avatar child={r.child} />}
+        <span className="min-w-0 flex-1">
+          <span className="flex items-baseline justify-between gap-2">
+            <span className={`truncate font-medium ${compact ? 'text-[14px]' : 'text-[16px]'}`}>{compact ? r.child.full_name.split(/\s+/).slice(0, 2).join(' ') : r.child.full_name}</span>
+            <span className="shrink-0 text-[14px] font-semibold tabular-nums text-red-600">{r.pct}%</span>
+          </span>
+          <span className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-slate-200"><span className="block h-full rounded-full bg-red-500" style={{ width: `${r.pct}%` }} /></span>
+          <span className="mt-1 block text-[11px] text-slate-500" dir="ltr">{r.attended} / {r.held}</span>
+        </span>
+      </Link>
+    </li>
   )
 }
 
