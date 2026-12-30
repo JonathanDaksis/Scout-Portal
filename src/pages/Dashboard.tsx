@@ -3,12 +3,12 @@ import { Link } from 'react-router-dom'
 import { useT } from '../i18n'
 import { useAuth } from '../lib/auth'
 import {
-  useAttendance, useChildren, useCurrentSeason, useDefaultSectionId, useLeaderboard, useMeetings, usePatrols, useProfileNames, useSections,
+  useAttendance, useChildren, useCurrentSeason, useDefaultSectionId, useLeaderboard, useMeetings, useSections,
 } from '../lib/queries'
 import { attendancePct } from '../lib/scoring'
 import type { Child } from '../lib/types'
-import { Loading, SectionTabs } from '../components/ui'
-import { CalendarIcon, ChevronIcon, PlusIcon } from '../components/icons'
+import { Loading } from '../components/ui'
+import { CakeIcon, CheckIcon, ChevronIcon, PlusIcon } from '../components/icons'
 import { Avatar } from './Children'
 import { NewMeetingModal, today } from './Meetings'
 
@@ -25,8 +25,28 @@ function nextBirthday(birthdate: string, from: Date) {
   return { days: Math.round((next.getTime() - start.getTime()) / 86_400_000), age: next.getFullYear() - y, date: next }
 }
 
+/** Monday of the week a YYYY-MM-DD date falls in, as YYYY-MM-DD. */
+function weekStart(iso: string) {
+  const [y, m, d] = iso.split('-').map(Number)
+  const dt = new Date(y, m - 1, d)
+  dt.setDate(dt.getDate() - ((dt.getDay() + 6) % 7))
+  return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`
+}
+
+/** Weeks in a row (ending this week, or last week if this week has none yet) with at least one meeting. */
+function weeklyStreak(dates: string[], todayIso: string) {
+  const weeks = new Set(dates.map(weekStart))
+  const [y, m, d] = weekStart(todayIso).split('-').map(Number)
+  const cursor = new Date(y, m - 1, d)
+  const key = () => `${cursor.getFullYear()}-${String(cursor.getMonth() + 1).padStart(2, '0')}-${String(cursor.getDate()).padStart(2, '0')}`
+  if (!weeks.has(key())) cursor.setDate(cursor.getDate() - 7)   // this week isn't over: don't break the streak yet
+  let n = 0
+  while (weeks.has(key())) { n++; cursor.setDate(cursor.getDate() - 7) }
+  return n
+}
+
 export default function Dashboard() {
-  const { t, pick, lang, fmtDate } = useT()
+  const { t, pick, lang } = useT()
   const { profile } = useAuth()
   const [creating, setCreating] = useState(false)
   const [picked, setPicked] = useState<string | null>(null)
@@ -34,12 +54,10 @@ export default function Dashboard() {
   const { data: season } = useCurrentSeason()
   const seasonId = season?.id
   const { data: sections } = useSections()
-  const { data: patrols } = usePatrols()
   const { data: children, isLoading: loadingChildren } = useChildren()
   const { data: meetings } = useMeetings(seasonId)
   const { data: board } = useLeaderboard(seasonId)
   const { data: attendance } = useAttendance(seasonId, null, null, null)
-  const names = useProfileNames()
   const defaultSection = useDefaultSectionId()
   const groupId = picked ?? defaultSection   // everything below is about this group
 
@@ -55,13 +73,12 @@ export default function Dashboard() {
 
   const inGroup = useMemo(() => (children ?? []).filter((c) => c.active && c.section_id === groupId), [children, groupId])
   const childById = useMemo(() => new Map((children ?? []).map((c) => [c.id, c])), [children])
-  const patrolName = new Map((patrols ?? []).map((p) => [p.id, p.name]))
   const groupName = pick(sections?.find((s) => s.id === groupId))
 
   const groupMeetings = useMemo(() => (meetings ?? []).filter((m) => m.section_id === groupId)
     .sort((a, b) => b.date.localeCompare(a.date)), [meetings, groupId])
   const todays = groupMeetings.filter((m) => m.date === todayIso)
-  const recent = groupMeetings.filter((m) => m.date !== todayIso).slice(0, 3)
+  const streak = weeklyStreak(groupMeetings.map((m) => m.date), todayIso)
 
   const avgAttendance = useMemo(() => {
     const pcts = (attendance ?? [])
@@ -92,116 +109,122 @@ export default function Dashboard() {
 
   if (loadingChildren || !season || !groupId) return <Loading rows={6} />
 
+  const attBar = avgAttendance === null ? 'bg-[#ffffff66]' : avgAttendance >= 75 ? 'bg-[#6ee7a0]' : avgAttendance >= 60 ? 'bg-[#fcd34d]' : 'bg-[#fca5a5]'
+
   return (
     <>
-      <header className="mb-4">
-        <h1 className="text-[32px] leading-[1.1] font-bold tracking-[-0.03em] sm:text-[36px]">{greeting}</h1>
-        <p className="mt-1.5 text-[15px] text-slate-500">
-          {now.toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long' })} · {season.name}
-        </p>
-      </header>
+      {/* Hero: greeting, today's meeting and the group's numbers in one coloured block */}
+      <section className="relative mb-6 overflow-hidden rounded-[28px] p-5 text-[#fff] sm:p-7"
+        style={{ background: 'radial-gradient(120% 90% at 100% 0%, #a3434a 0%, rgba(163,67,74,0) 55%), linear-gradient(145deg, #7a2a30 0%, #3d1115 100%)' }}>
+        {sections && sections.length > 1 && (
+          <div role="tablist" aria-label={t('section')} className="mb-5 inline-flex rounded-full bg-[#ffffff26] p-1">
+            {sections.map((sec) => (
+              <button key={sec.id} role="tab" aria-selected={sec.id === groupId} onClick={() => setPicked(sec.id)}
+                className={`pressable min-h-8 rounded-full px-4 text-[14px] font-semibold transition-colors duration-200 ${sec.id === groupId ? 'bg-[#fff] text-[#5a1a1f]' : 'text-[#ffffffd9]'}`}>
+                {pick(sec)}
+              </button>
+            ))}
+          </div>
+        )}
 
-      {sections && sections.length > 1 && <div className="mb-5"><SectionTabs sections={sections} value={groupId} onChange={setPicked} /></div>}
+        <h1 className="text-[32px] leading-[1.08] font-bold tracking-[-0.03em] sm:text-[40px]">{greeting}</h1>
+        <p className="mt-1 text-[15px] text-[#ffffffbf]">{now.toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long' })} · {season.name}</p>
 
-      <div className="lg:grid lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:items-start lg:gap-x-6">
-        {/* Left: what to do now */}
-        <div className="min-w-0">
-          <section className="mb-6" aria-labelledby="today-h">
-            <h2 id="today-h" className="group-title">{t('today')}</h2>
-            {todays.length === 0 ? (
-              <div className="card p-5">
-                <p className="text-[19px] font-semibold tracking-tight">{t('noMeetingToday')}</p>
-                <p className="mt-1 mb-4 text-[15px] text-slate-500">{t('noMeetingTodayHint')}</p>
-                <button className="btn btn-primary w-full sm:w-auto" onClick={() => setCreating(true)}><PlusIcon size={18} />{t('startMeeting')}</button>
+        <div className="mt-5 rounded-[20px] bg-black/20 p-4 backdrop-blur-sm">
+          {todays.length === 0 ? (
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="min-w-0">
+                <p className="text-[18px] font-semibold tracking-tight">{t('noMeetingToday')}</p>
+                <p className="text-[14px] text-[#ffffffbf]">{t('noMeetingTodayHint')}</p>
               </div>
-            ) : (
-              <div className="space-y-2.5">
-                {todays.map((m) => (
-                  <Link key={m.id} to={`/meetings/${m.id}`} className="pressable flex items-center gap-3.5 rounded-[18px] bg-brand-600 p-4 text-on-accent">
-                    <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-white/15"><CalendarIcon size={22} /></span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[18px] font-semibold tracking-tight">{groupName}{m.title && ` · ${m.title}`}</span>
-                      <span className="block truncate text-[13px] opacity-80">{names.get(m.created_by)}</span>
-                    </span>
-                    <span className="inline-flex items-center gap-1 text-[15px] font-semibold">{t('openSheet')}<ChevronIcon size={16} className="rtl:-scale-x-100" /></span>
+              <button className="pressable inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-[#fff] px-5 text-[15px] font-semibold text-[#5a1a1f]" onClick={() => setCreating(true)}>
+                <PlusIcon size={18} />{t('startMeeting')}
+              </button>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {todays.map((m) => (
+                <div key={m.id} className="flex items-center gap-3">
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[13px] text-[#ffffffbf]">{t('today')}</p>
+                    <p className="truncate text-[18px] font-semibold tracking-tight">{groupName}{m.title && ` · ${m.title}`}</p>
+                  </div>
+                  <Link to={`/meetings/${m.id}`} className="pressable inline-flex min-h-11 shrink-0 items-center gap-1 rounded-xl bg-[#fff] px-4 text-[15px] font-semibold text-[#5a1a1f]">
+                    {t('openSheet')}<ChevronIcon size={16} className="rtl:-scale-x-100" />
                   </Link>
-                ))}
-                <button className="btn btn-ghost w-full text-brand-700" onClick={() => setCreating(true)}><PlusIcon size={16} />{t('startMeeting')}</button>
-              </div>
-            )}
-          </section>
-
-          {recent.length > 0 && (
-            <Group title={t('recentMeetings')} action={<Link to="/meetings" className="text-[13px] font-medium text-brand-700">{t('seeAll')}</Link>}>
-              <ul className="list">
-                {recent.map((m) => (
-                  <li key={m.id}>
-                    <Link to={`/meetings/${m.id}`} className="row min-h-14">
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-[16px] font-medium">{fmtDate(m.date)}{m.title && <span className="font-normal text-slate-500"> · {m.title}</span>}</span>
-                        <span className="block truncate text-[13px] text-slate-500">{names.get(m.created_by)}</span>
-                      </span>
-                      <ChevronIcon size={16} className="shrink-0 text-slate-400 rtl:-scale-x-100" />
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </Group>
+                </div>
+              ))}
+              <button className="text-[14px] font-medium text-[#ffffffcc] underline-offset-4 hover:underline" onClick={() => setCreating(true)}>+ {t('startMeeting')}</button>
+            </div>
           )}
         </div>
 
-        {/* Right: the group at a glance, then what needs attention */}
-        <div className="min-w-0">
-          <section className="mb-6" aria-label={groupName}>
-            <h2 className="group-title">{groupName}</h2>
-            <dl className="card grid grid-cols-3 overflow-hidden">
-              <Figure label={t('statScouts')} value={inGroup.length} />
-              <Figure label={t('statAttendance')} value={avgAttendance === null ? '—' : `${avgAttendance}%`} />
-              <Figure label={t('statPoints')} value={pointsGiven.toLocaleString(locale)} last />
-            </dl>
-          </section>
+        <dl className="mt-5 grid grid-cols-3 gap-3">
+          <Stat label={t('statScouts')} value={inGroup.length} />
+          <Stat label={t('statPoints')} value={pointsGiven.toLocaleString(locale)} />
+          <Stat label={t('meetingStreak')} value={streak} unit={t('weeksUnit')} />
+        </dl>
 
-          {lowAttendance.length > 0 && (
-            <Group title={t('lowAttendance')} hint={t('lowAttendanceHint')}>
-              <ul className="list">
-                {lowAttendance.map((r) => (
-                  <li key={r.child_id}>
-                    <Link to={`/children/${r.child_id}`} className="row">
-                      <Avatar child={r.child} />
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-[16px] font-medium">{r.child.full_name}</span>
-                        <span className="block truncate text-[13px] text-slate-500">{r.child.patrol_id ? patrolName.get(r.child.patrol_id) : groupName}</span>
-                      </span>
-                      <span className="text-end">
-                        <span className="block text-[16px] font-semibold tabular-nums text-red-600">{r.pct}%</span>
-                        <span className="block text-[12px] text-slate-500" dir="ltr">{r.attended} / {r.held}</span>
-                      </span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </Group>
-          )}
-
-          {birthdays.length > 0 && (
-            <Group title={t('birthdays')}>
-              <ul className="list">
-                {birthdays.map(({ child, next }) => (
-                  <li key={child.id}>
-                    <Link to={`/children/${child.id}`} className="row">
-                      <Avatar child={child} />
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-[16px] font-medium">{child.full_name}</span>
-                        <span className="block truncate text-[13px] text-slate-500">{t('turnsAge', { n: next.age })}</span>
-                      </span>
-                      <span className={`chip ${next.days === 0 ? 'bg-brand-600 text-on-accent' : 'bg-slate-100 text-slate-600'}`}>{dayLabel(next.days, next.date)}</span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </Group>
-          )}
+        <div className="mt-4">
+          <div className="mb-1.5 flex items-baseline justify-between text-[13px] text-[#ffffffcc]">
+            <span>{t('statAttendance')}</span>
+            <span className="text-[15px] font-semibold text-[#fff] tabular-nums">{avgAttendance === null ? '—' : `${avgAttendance}%`}</span>
+          </div>
+          <div className="h-2 overflow-hidden rounded-full bg-[#ffffff33]" role="progressbar" aria-valuenow={avgAttendance ?? 0} aria-valuemin={0} aria-valuemax={100} aria-label={t('statAttendance')}>
+            <div className={`h-full rounded-full transition-[width] duration-700 ease-[var(--ease-out)] ${attBar}`} style={{ width: `${avgAttendance ?? 0}%` }} />
+          </div>
         </div>
+      </section>
+
+      <div className="lg:grid lg:grid-cols-2 lg:items-start lg:gap-x-6">
+        {/* Needs attention: attendance shown as bars */}
+        <section className="mb-6 min-w-0">
+          <h2 className="group-title">{t('lowAttendance')}</h2>
+          {lowAttendance.length === 0 ? (
+            <div className="card flex items-center gap-3 p-4">
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-emerald-700"><CheckIcon size={18} /></span>
+              <p className="text-[15px] text-slate-600">{t('allAttending')}</p>
+            </div>
+          ) : (
+            <ul className="card list overflow-hidden">
+              {lowAttendance.map((r) => (
+                <li key={r.child_id}>
+                  <Link to={`/children/${r.child_id}`} className="row min-h-16">
+                    <Avatar child={r.child} />
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-baseline justify-between gap-2">
+                        <span className="truncate text-[16px] font-medium">{r.child.full_name}</span>
+                        <span className="shrink-0 text-[15px] font-semibold tabular-nums text-red-600">{r.pct}%</span>
+                      </span>
+                      <span className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-slate-200"><span className="block h-full rounded-full bg-red-500" style={{ width: `${r.pct}%` }} /></span>
+                      <span className="mt-1 block text-[12px] text-slate-500" dir="ltr">{r.attended} / {r.held}</span>
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+          <p className="mt-1.5 px-4 text-[12px] text-slate-500">{t('lowAttendanceHint')}</p>
+        </section>
+
+        {/* Birthdays: pills, not another list */}
+        {birthdays.length > 0 && (
+          <section className="mb-6 min-w-0">
+            <h2 className="group-title">{t('birthdays')}</h2>
+            <ul className="flex flex-wrap gap-2">
+              {birthdays.map(({ child, next }) => (
+                <li key={child.id}>
+                  <Link to={`/children/${child.id}`}
+                    className={`pressable flex min-h-11 items-center gap-2 rounded-full py-1.5 ps-3 pe-4 text-[15px] ${next.days === 0 ? 'bg-brand-600 text-on-accent' : 'bg-white text-slate-900'}`}>
+                    <CakeIcon size={18} className={next.days === 0 ? '' : 'text-brand-700'} />
+                    <span className="font-medium">{child.full_name.split(/\s+/)[0]}</span>
+                    <span className={`text-[13px] ${next.days === 0 ? 'opacity-85' : 'text-slate-500'}`}>{dayLabel(next.days, next.date)} · {next.age}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
       </div>
 
       {creating && sections && <NewMeetingModal defaultSection={groupId} onClose={() => setCreating(false)} />}
@@ -209,26 +232,12 @@ export default function Dashboard() {
   )
 }
 
-/** One figure in the group summary; hairline dividers between figures. */
-function Figure({ label, value, last = false }: { label: string; value: ReactNode; last?: boolean }) {
+/** A big number on the coloured hero. */
+function Stat({ label, value, unit }: { label: string; value: ReactNode; unit?: string }) {
   return (
-    <div className={`min-w-0 px-3.5 py-3.5 ${last ? '' : 'border-e'}`} style={{ borderColor: 'var(--hairline)' }}>
-      <dd className="text-[24px] leading-tight font-semibold tracking-tight tabular-nums">{value}</dd>
-      <dt className="mt-0.5 text-[12px] leading-snug text-slate-500">{label}</dt>
+    <div className="min-w-0">
+      <dd className="text-[28px] leading-none font-bold tracking-tight tabular-nums">{value}{unit && <span className="ms-1 text-[13px] font-medium text-[#ffffffbf]">{unit}</span>}</dd>
+      <dt className="mt-1 text-[12px] leading-snug text-[#ffffffbf]">{label}</dt>
     </div>
-  )
-}
-
-/** A titled block: small caption above, one white surface below. */
-function Group({ title, hint, action, children }: { title: string; hint?: string; action?: ReactNode; children: ReactNode }) {
-  return (
-    <section className="mb-6 min-w-0">
-      <div className="mb-1.5 flex items-baseline justify-between gap-3 px-4">
-        <h2 className="min-w-0 truncate text-[13px] font-medium text-slate-500">{title}</h2>
-        {action}
-      </div>
-      <div className="card overflow-hidden">{children}</div>
-      {hint && <p className="mt-1.5 px-4 text-[12px] text-slate-500">{hint}</p>}
-    </section>
   )
 }

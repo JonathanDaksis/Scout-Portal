@@ -272,6 +272,8 @@ export const ar: Dict = {
   greetingAfternoon: 'مساء الخير يا {name}',
   greetingEvening: 'مساء الخير يا {name}',
   greetingNight: 'ليلة سعيدة، {name}',
+  meetingStreak: "سلسلة الاجتماعات الأسبوعية",
+  weeksUnit: "أسابيع",
   today: 'اليوم',
   noMeetingToday: 'لا يوجد اجتماع اليوم بعد.',
   noMeetingTodayHint: 'ابدأ اجتماعًا لتسجيل الحضور وإعطاء النقاط.',
